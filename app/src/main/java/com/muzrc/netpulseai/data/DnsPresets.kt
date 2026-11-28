@@ -150,7 +150,7 @@ object DnsPresets {
     val autoFailoverTargets: List<String> = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
 
     private val ipv4Regex = Regex(
-        "^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$"
+        "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$"
     )
 
     fun findById(id: String): DnsPreset? = allPresets.firstOrNull { it.id == id }
