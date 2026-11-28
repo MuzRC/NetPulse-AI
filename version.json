@@ -1,0 +1,12 @@
+{
+  "versionCode": 8,
+  "versionName": "1.0.8",
+  "latestVersion": "1.0.8",
+  "fileName": "NetPulse-AI-v1.0.8-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.8/NetPulse-AI-v1.0.8-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.8/NetPulse-AI-v1.0.8-signed.apk",
+  "size": 1519927,
+  "sha256": "97cb57e17b8a8a5f9bc6b8632cf0feead3eb2c6e46c94b483b4db6a832ff395c",
+  "releaseNotes": "- Add files via upload\n- Add files via upload\n- Add files via upload\n- Add files via upload\n- Add files via upload\n- Add files via upload\n- Add GitHub Actions workflow for building APK\n- Initial commit",
+  "updatedAt": "2026-11-28"
+}
