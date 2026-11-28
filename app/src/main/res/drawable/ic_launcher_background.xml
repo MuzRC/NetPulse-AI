@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:startColor="#071324"
+                android:centerColor="#0C1E35"
+                android:endColor="#122B4A" />
+        </aapt:attr>
+    </path>
+
+    <!-- Garisan grid radar halus -->
+    <path
+        android:pathData="M54,14 A40,40 0 1,0 54,94 A40,40 0 1,0 54,14 Z"
+        android:strokeWidth="0.6"
+        android:strokeColor="#1A00E5FF"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M54,26 A28,28 0 1,0 54,82 A28,28 0 1,0 54,26 Z"
+        android:strokeWidth="0.6"
+        android:strokeColor="#2200E5FF"
+        android:fillColor="#00000000" />
+</vector>

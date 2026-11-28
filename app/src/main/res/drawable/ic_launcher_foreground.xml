@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Cincin radar luar -->
+    <path
+        android:pathData="M54,23 A31,31 0 1,0 85,54"
+        android:strokeWidth="2.8"
+        android:strokeColor="#6600E5FF"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Lengkok isyarat AI atas kanan -->
+    <path
+        android:pathData="M62,25.5 A29.5,29.5 0 0,1 82.5,46"
+        android:strokeWidth="2.8"
+        android:strokeColor="#00E676"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Garisan denyutan rangkaian (Network Pulse) -->
+    <path
+        android:pathData="M27,56 L39,56 L45,40 L52.5,70 L59.5,47 L64.5,56 L77,56"
+        android:strokeWidth="4.2"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- Titik nod aktif bercahaya -->
+    <path
+        android:pathData="M78,56 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0"
+        android:fillColor="#3300E676" />
+    <path
+        android:pathData="M78,56 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0"
+        android:fillColor="#00E676" />
+
+    <!-- Bintang kecil AI -->
+    <path
+        android:pathData="M73,31 L74.4,34.6 L78,36 L74.4,37.4 L73,41 L71.6,37.4 L68,36 L71.6,34.6 Z"
+        android:fillColor="#00E5FF" />
+</vector>
