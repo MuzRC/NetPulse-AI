@@ -1,0 +1,568 @@
+package com.muzrc.netpulseai.service
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.muzrc.netpulseai.MainActivity
+import com.muzrc.netpulseai.NetPulseApp
+import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.ai.AdaptiveAiEngine
+import com.muzrc.netpulseai.ai.EngineState
+import com.muzrc.netpulseai.ai.NetworkKind
+import com.muzrc.netpulseai.ai.SensorMonitor
+import com.muzrc.netpulseai.ai.SensorSnapshot
+import com.muzrc.netpulseai.data.AppDatabase
+import com.muzrc.netpulseai.data.DailyTrafficEntity
+import com.muzrc.netpulseai.data.DnsPresets
+import com.muzrc.netpulseai.data.PingLogEntity
+import com.muzrc.netpulseai.data.UserPreferencesRepository
+import com.muzrc.netpulseai.network.LightweightPinger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class PulseLiveStatus(
+    val isRunning: Boolean = false,
+    val engineState: EngineState = EngineState.STOPPED,
+    val lastLatencyMs: Int = -1,
+    val lastPingSuccess: Boolean = false,
+    val activeTargetIp: String = "-",
+    val dnsDisplayName: String = "Auto Multi-DNS Failover",
+    val networkKind: NetworkKind = NetworkKind.NONE,
+    val signalLevel: Int = -1,
+    val batteryTempC: Float = 0f,
+    val batteryPercent: Int = 100,
+    val isCharging: Boolean = false,
+    val nextIntervalSec: Int = 0,
+    val currentBucketScore: Float = 0f,
+    val decisionReason: String = "Tekan Mula untuk aktifkan enjin NetPulse AI.",
+    val sessionPingCount: Int = 0,
+    val sessionAppBytes: Long = 0L,
+    val sessionZombieRecoveries: Int = 0,
+    val lastUpdatedMillis: Long = 0L
+)
+
+class PulseForegroundService : Service() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val aiEngine = AdaptiveAiEngine()
+    private val pinger = LightweightPinger()
+    private val wakeChannel = Channel<Unit>(Channel.CONFLATED)
+
+    private lateinit var sensorMonitor: SensorMonitor
+    private lateinit var prefsRepo: UserPreferencesRepository
+    private lateinit var db: AppDatabase
+    private lateinit var notificationManager: NotificationManager
+    private lateinit var connectivityManager: ConnectivityManager
+
+    private var loopJob: Job? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var receiverRegistered = false
+
+    private var consecutiveTimeouts = 0
+    private var sessionPingCount = 0
+    private var sessionAppBytes = 0L
+    private var sessionZombieRecoveries = 0
+
+    // Penampan masa snapshot (supaya kemaskini snapshot harian jimat I/O)
+    private var pendingActiveSec = 0
+    private var pendingSleepSec = 0
+    private var pendingThermalPauses = 0
+    private var pendingZombieCount = 0
+    private var lastSnapshotFlushMillis = 0L
+    private var currentTrackedDateKey = ""
+
+    private val screenAndDozeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_ON,
+                Intent.ACTION_SCREEN_OFF,
+                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
+                    wakeChannel.trySend(Unit)
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val app = application as NetPulseApp
+        db = app.database
+        prefsRepo = app.preferencesRepository
+        sensorMonitor = SensorMonitor(this)
+        notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+        registerSystemObservers()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                serviceScope.launch {
+                    prefsRepo.setServiceEnabled(false)
+                }
+                stopEngineAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_PING_NOW -> {
+                wakeChannel.trySend(Unit)
+            }
+        }
+
+        startForegroundSafely(buildNotification(_liveStatus.value))
+
+        if (loopJob?.isActive != true) {
+            sensorMonitor.resetTrafficBaseline()
+            serviceScope.launch {
+                prefsRepo.ensureFirstLaunchRecorded()
+                prefsRepo.setServiceEnabled(true)
+            }
+            startMainEngineLoop()
+        }
+
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        unregisterSystemObservers()
+        loopJob?.cancel()
+        val flushDate = currentTrackedDateKey
+        if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0)) {
+            val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
+            val sleepMin = (pendingSleepSec / 60).coerceAtLeast(if (pendingSleepSec >= 30) 1 else 0)
+            val thermalInc = pendingThermalPauses
+            val zombieInc = pendingZombieCount
+            val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval)
+                }
+            }
+        }
+        _liveStatus.value = _liveStatus.value.copy(
+            isRunning = false,
+            engineState = EngineState.STOPPED,
+            decisionReason = "Enjin NetPulse AI dihentikan."
+        )
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startMainEngineLoop() {
+        loopJob = serviceScope.launch {
+            lastSnapshotFlushMillis = System.currentTimeMillis()
+
+            while (isActive) {
+                val cycleStartMillis = System.currentTimeMillis()
+                val settings = prefsRepo.getCurrentSettings()
+                val sensor = sensorMonitor.captureSnapshot()
+                val dao = db.appDao()
+
+                if (currentTrackedDateKey.isBlank()) {
+                    currentTrackedDateKey = sensor.dateKey
+                } else if (currentTrackedDateKey != sensor.dateKey) {
+                    // Pertukaran hari tengah malam -> simpan baki snapshot hari semalam
+                    flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
+                    currentTrackedDateKey = sensor.dateKey
+                }
+
+                val currentPattern = dao.getPattern(sensor.dayType, sensor.bucketIndex)
+                val nextBucket = (sensor.bucketIndex + 1) % 96
+                val nextPattern = dao.getPattern(sensor.dayType, nextBucket)
+
+                val decision = aiEngine.evaluateDecision(
+                    sensor = sensor,
+                    settings = settings,
+                    currentPattern = currentPattern,
+                    nextPattern = nextPattern,
+                    consecutiveTimeouts = consecutiveTimeouts
+                )
+
+                var pingLatency = _liveStatus.value.lastLatencyMs
+                var pingSuccess = _liveStatus.value.lastPingSuccess
+                var usedTargetIp = _liveStatus.value.activeTargetIp
+                var pingBytesRx = 0L
+                var pingBytesTx = 0L
+                var didPing = false
+
+                if (decision.shouldPingNow) {
+                    val targetIps = DnsPresets.resolveTargetIps(settings.selectedDnsId, settings.customDnsIp)
+                    val result = pinger.pingWithFailover(
+                        targetIps = targetIps,
+                        protocol = settings.pingProtocol
+                    )
+                    didPing = true
+                    pingSuccess = result.success
+                    pingLatency = if (result.success) result.latencyMs else -1
+                    usedTargetIp = result.targetIp
+                    pingBytesRx = result.bytesReceived
+                    pingBytesTx = result.bytesSent
+
+                    sessionPingCount++
+                    sessionAppBytes += result.totalBytes
+
+                    if (result.success) {
+                        if (decision.isZombieTrigger) {
+                            sessionZombieRecoveries++
+                            pendingZombieCount++
+                        }
+                        consecutiveTimeouts = 0
+                    } else {
+                        consecutiveTimeouts++
+                    }
+
+                    // Simpan log ping untuk graf & diagnostik 24 jam
+                    dao.insertLog(
+                        PingLogEntity(
+                            timestamp = sensor.timestampMillis,
+                            targetIp = result.targetIp,
+                            latencyMs = pingLatency,
+                            success = result.success,
+                            networkType = sensor.networkKind.name,
+                            signalLevel = sensor.signalLevel,
+                            batteryTempC = sensor.batteryTempC,
+                            batteryLevel = sensor.batteryPercent,
+                            isCharging = sensor.isCharging,
+                            engineState = decision.state.name,
+                            bytesUsedByPing = result.totalBytes
+                        )
+                    )
+                } else {
+                    if (decision.state == EngineState.THERMAL_PAUSE) {
+                        pendingThermalPauses++
+                    }
+                    if (decision.state == EngineState.NO_NETWORK) {
+                        consecutiveTimeouts = 0
+                    }
+                }
+
+                // Kemas kini pembelajaran 96 blok masa dalam Room DB
+                val updatedPattern = aiEngine.computeUpdatedPattern(
+                    existing = currentPattern,
+                    sensor = sensor,
+                    pingLatencyMs = if (didPing) pingLatency else null,
+                    pingSucceeded = if (didPing) pingSuccess else null
+                )
+                dao.upsertPattern(updatedPattern)
+
+                // Kemas kini statistik trafik harian (Data Keseluruhan Peranti vs Data Ping NetPulse AI)
+                updateDailyTraffic(
+                    sensor = sensor,
+                    pingRxBytes = pingBytesRx,
+                    pingTxBytes = pingBytesTx,
+                    pingIncrement = if (didPing) 1 else 0
+                )
+
+                val dnsName = DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp)
+                val newStatus = PulseLiveStatus(
+                    isRunning = true,
+                    engineState = decision.state,
+                    lastLatencyMs = pingLatency,
+                    lastPingSuccess = pingSuccess,
+                    activeTargetIp = usedTargetIp,
+                    dnsDisplayName = dnsName,
+                    networkKind = sensor.networkKind,
+                    signalLevel = sensor.signalLevel,
+                    batteryTempC = sensor.batteryTempC,
+                    batteryPercent = sensor.batteryPercent,
+                    isCharging = sensor.isCharging,
+                    nextIntervalSec = decision.nextDelaySeconds,
+                    currentBucketScore = decision.bucketScore,
+                    decisionReason = decision.reason,
+                    sessionPingCount = sessionPingCount,
+                    sessionAppBytes = sessionAppBytes,
+                    sessionZombieRecoveries = sessionZombieRecoveries,
+                    lastUpdatedMillis = System.currentTimeMillis()
+                )
+                _liveStatus.value = newStatus
+                notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
+
+                // Tidur secara pasif (tanpa CPU wakelock), tetapi bangun segera jika skrin hidup atau rangkaian bertukar
+                val waitMillis = (decision.nextDelaySeconds * 1000L).coerceAtLeast(3_000L)
+                val wokeEarly = withTimeoutOrNull(waitMillis) {
+                    wakeChannel.receive()
+                    true
+                } ?: false
+
+                val elapsedSec = ((System.currentTimeMillis() - cycleStartMillis) / 1000L)
+                    .toInt()
+                    .coerceIn(1, decision.nextDelaySeconds + 5)
+
+                when (decision.state) {
+                    EngineState.AI_SLEEP,
+                    EngineState.DOZE_SLEEP,
+                    EngineState.BATTERY_ECO,
+                    EngineState.THERMAL_PAUSE,
+                    EngineState.NO_NETWORK -> pendingSleepSec += elapsedSec
+                    else -> pendingActiveSec += elapsedSec
+                }
+
+                flushPendingSnapshotIfNeeded(
+                    dateKey = sensor.dateKey,
+                    force = false,
+                    latestIntervalSec = decision.nextDelaySeconds
+                )
+
+                // Debounce kecil jika bangun awal supaya tidak berulang terlalu rapat
+                if (wokeEarly) {
+                    delay(1_500L)
+                }
+            }
+        }
+    }
+
+    private suspend fun updateDailyTraffic(
+        sensor: SensorSnapshot,
+        pingRxBytes: Long,
+        pingTxBytes: Long,
+        pingIncrement: Int
+    ) {
+        val dao = db.appDao()
+        val existing = dao.getTrafficByDate(sensor.dateKey) ?: DailyTrafficEntity(dateKey = sensor.dateKey)
+        val updated = existing.copy(
+            deviceRxBytes = existing.deviceRxBytes + sensor.deltaTotalRxBytes,
+            deviceTxBytes = existing.deviceTxBytes + sensor.deltaTotalTxBytes,
+            appPingRxBytes = existing.appPingRxBytes + pingRxBytes,
+            appPingTxBytes = existing.appPingTxBytes + pingTxBytes,
+            mobileRxBytes = existing.mobileRxBytes + sensor.deltaMobileRxBytes,
+            mobileTxBytes = existing.mobileTxBytes + sensor.deltaMobileTxBytes,
+            wifiRxBytes = existing.wifiRxBytes + sensor.deltaWifiRxBytes,
+            wifiTxBytes = existing.wifiTxBytes + sensor.deltaWifiTxBytes,
+            pingCount = existing.pingCount + pingIncrement,
+            updatedAt = sensor.timestampMillis
+        )
+        dao.upsertTraffic(updated)
+    }
+
+    private suspend fun flushPendingSnapshotIfNeeded(
+        dateKey: String,
+        force: Boolean,
+        latestIntervalSec: Int
+    ) {
+        val now = System.currentTimeMillis()
+        val fiveMinutesMs = 5 * 60 * 1000L
+        if (!force && (now - lastSnapshotFlushMillis) < fiveMinutesMs) {
+            return
+        }
+        val activeMin = pendingActiveSec / 60
+        val sleepMin = pendingSleepSec / 60
+        pendingActiveSec %= 60
+        pendingSleepSec %= 60
+
+        val thermalInc = pendingThermalPauses
+        val zombieInc = pendingZombieCount
+        pendingThermalPauses = 0
+        pendingZombieCount = 0
+        lastSnapshotFlushMillis = now
+
+        flushSnapshotToDb(dateKey, activeMin, sleepMin, thermalInc, zombieInc, latestIntervalSec)
+    }
+
+    private suspend fun flushSnapshotToDb(
+        dateKey: String,
+        activeMin: Int,
+        sleepMin: Int,
+        thermalInc: Int,
+        zombieInc: Int,
+        latestIntervalSec: Int
+    ) {
+        val dao = db.appDao()
+        val zone = ZoneId.systemDefault()
+        val parsed = runCatching {
+            LocalDate.parse(dateKey, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+        }.getOrElse { LocalDate.now(zone) }
+        val startMillis = parsed.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMillis = parsed.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val logs = dao.getLogsSince(startMillis).filter { it.timestamp < endMillis }
+        val traffic = dao.getTrafficByDate(dateKey)
+        val patterns = dao.getAllPatternsSync()
+
+        aiEngine.refreshDailySnapshot(
+            dao = dao,
+            dateKey = dateKey,
+            logsForDate = logs,
+            trafficForDate = traffic,
+            patterns = patterns,
+            activeMinutesInc = activeMin,
+            sleepMinutesInc = sleepMin,
+            thermalPauseInc = thermalInc,
+            zombieRecoveryInc = zombieInc,
+            latestIntervalSec = latestIntervalSec
+        )
+    }
+
+    private fun startForegroundSafely(notification: Notification) {
+        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgType)
+    }
+
+    private fun buildNotification(status: PulseLiveStatus): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, PulseForegroundService::class.java).apply {
+                action = ACTION_STOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val pingText = if (status.lastLatencyMs >= 0 && status.lastPingSuccess) {
+            "${status.lastLatencyMs} ms"
+        } else {
+            "--"
+        }
+        val tempText = if (status.batteryTempC > 0f) {
+            String.format(Locale.US, "%.1f°C", status.batteryTempC)
+        } else {
+            "--"
+        }
+
+        val title = "NetPulse AI • ${status.engineState.shortLabel}"
+        val content = "Ping: $pingText • Suhu: $tempText • ${status.networkKind.label} (${status.nextIntervalSec}s)"
+
+        return NotificationCompat.Builder(this, NetPulseApp.CHANNEL_PULSE_SERVICE)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(0, "Henti", stopIntent)
+            .build()
+    }
+
+    private fun registerSystemObservers() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            screenAndDozeReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        receiverRegistered = true
+
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                wakeChannel.trySend(Unit)
+            }
+
+            override fun onLost(network: Network) {
+                wakeChannel.trySend(Unit)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                wakeChannel.trySend(Unit)
+            }
+        }
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        runCatching {
+            connectivityManager.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        }
+    }
+
+    private fun unregisterSystemObservers() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(screenAndDozeReceiver) }
+            receiverRegistered = false
+        }
+        networkCallback?.let { cb ->
+            runCatching { connectivityManager.unregisterNetworkCallback(cb) }
+            networkCallback = null
+        }
+    }
+
+    private fun stopEngineAndSelf() {
+        loopJob?.cancel()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    companion object {
+        private const val NOTIFICATION_ID = 1001
+        const val ACTION_START = "com.muzrc.netpulseai.ACTION_START"
+        const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"
+        const val ACTION_PING_NOW = "com.muzrc.netpulseai.ACTION_PING_NOW"
+
+        private val _liveStatus = MutableStateFlow(PulseLiveStatus())
+        val liveStatus: StateFlow<PulseLiveStatus> = _liveStatus.asStateFlow()
+
+        fun start(context: Context) {
+            val intent = Intent(context, PulseForegroundService::class.java).apply {
+                action = ACTION_START
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, PulseForegroundService::class.java).apply {
+                action = ACTION_STOP
+            }
+            runCatching { context.startService(intent) }
+        }
+
+        fun triggerImmediateCycle(context: Context) {
+            if (_liveStatus.value.isRunning) {
+                val intent = Intent(context, PulseForegroundService::class.java).apply {
+                    action = ACTION_PING_NOW
+                }
+                runCatching { context.startService(intent) }
+            }
+        }
+    }
+}
