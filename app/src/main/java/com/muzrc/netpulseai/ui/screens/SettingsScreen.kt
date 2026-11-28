@@ -1,5 +1,9 @@
 package com.muzrc.netpulseai.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,10 +28,13 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,7 +51,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.data.AppThemeMode
@@ -67,12 +80,16 @@ import com.muzrc.netpulseai.ui.components.formatBytesReadable
 import com.muzrc.netpulseai.ui.theme.StatusActiveGreen
 import com.muzrc.netpulseai.ui.theme.StatusDangerRed
 import com.muzrc.netpulseai.ui.theme.StatusPeakCyan
+import com.muzrc.netpulseai.ui.theme.StatusWarningAmber
 import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(viewModel: NetPulseViewModel) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
     val benchmarkResults by viewModel.benchmarkResults.collectAsStateWithLifecycle()
     val isBenchmarking by viewModel.isBenchmarking.collectAsStateWithLifecycle()
     val updateCheckState by viewModel.updateCheckState.collectAsStateWithLifecycle()
@@ -83,6 +100,28 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
     val benchmarkLatencyById = remember(benchmarkResults) {
         benchmarkResults.associateBy { it.preset.id }
+    }
+
+    // Semak semula status kebenaran setiap kali pengguna pulang dari tetapan sistem
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshPermissions()
+        if (!granted) {
+            runCatching { context.startActivity(viewModel.createNotificationSettingsIntent()) }
+        }
     }
 
     LazyColumn(
@@ -128,7 +167,113 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 2. Kemaskini Aplikasi Manual (Muat Turun Latar Belakang Walau Skrin Padam + Semak Saiz & SHA-256)
+        // 2. Status Kebenaran Latar Belakang, Notifikasi & App Info (Auto-Launch)
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            tint = if (permissionState.allGranted) StatusActiveGreen else StatusWarningAmber
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "Kebenaran Latar Belakang & Sistem",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (permissionState.allGranted) {
+                                    "Semua kebenaran utama telah lengkap."
+                                } else {
+                                    "Pastikan semua aktif supaya servis 24/7 tidak dihentikan sistem."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (permissionState.allGranted) StatusActiveGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    PermissionStatusRow(
+                        title = "Notifikasi Status & Kemaskini",
+                        subtitle = if (permissionState.notificationsGranted) {
+                            "Dibenarkan — status enjin & kemajuan muat turun dipaparkan."
+                        } else {
+                            "Belum dibenarkan — perlu untuk servis latar belakang & notifikasi APK."
+                        },
+                        granted = permissionState.notificationsGranted,
+                        actionLabel = if (permissionState.notificationsGranted) "Tetapan" else "Benar",
+                        onAction = {
+                            if (!permissionState.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                runCatching { context.startActivity(viewModel.createNotificationSettingsIntent()) }
+                            }
+                        }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+
+                    PermissionStatusRow(
+                        title = "Abaikan Pengoptimuman Bateri",
+                        subtitle = if (permissionState.batteryUnrestricted) {
+                            "Tanpa sekatan — enjin kekal stabil semasa skrin padam."
+                        } else {
+                            "Disekat sistem — benarkan supaya Android tidak membunuh servis."
+                        },
+                        granted = permissionState.batteryUnrestricted,
+                        actionLabel = if (permissionState.batteryUnrestricted) "Semak" else "Benar",
+                        onAction = {
+                            runCatching { context.startActivity(viewModel.createBatteryOptimizationIntent()) }
+                        }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+
+                    PermissionStatusRow(
+                        title = "Pasang Kemaskini APK",
+                        subtitle = if (permissionState.installPackagesGranted) {
+                            "Dibenarkan — kemaskini GitHub boleh dipasang terus."
+                        } else {
+                            "Belum dibenarkan — perlu untuk pasang fail APK baharu dari app."
+                        },
+                        granted = permissionState.installPackagesGranted,
+                        actionLabel = if (permissionState.installPackagesGranted) "Semak" else "Benar",
+                        onAction = {
+                            runCatching { context.startActivity(viewModel.getUnknownSourcesSettingsIntent()) }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            runCatching { context.startActivity(viewModel.createAppInfoSettingsIntent()) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buka App Info (Auto-Launch & Latar Belakang)")
+                    }
+                }
+            }
+        }
+
+        // 3. Kemaskini Aplikasi Manual (Muat Turun Latar Belakang Walau Skrin Padam + Semak Saiz & SHA-256)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -334,7 +479,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 3. Pilihan 15+ Pelayan DNS, Auto Failover, Custom IP & Ujian Penanda Aras
+        // 4. Pilihan 15+ Pelayan DNS, Auto Failover, Custom IP & Ujian Penanda Aras
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -512,7 +657,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 4. Pelindung Haba, Bateri, Protokol & Kawalan AI
+        // 5. Pelindung Haba, Bateri, Protokol & Kawalan AI
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -639,7 +784,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 5. Maklumat Aplikasi & Kredit Pembangun
+        // 6. Maklumat Aplikasi & Kredit Pembangun
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -676,6 +821,46 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+            contentDescription = null,
+            tint = if (granted) StatusActiveGreen else StatusWarningAmber,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        TextButton(onClick = onAction) {
+            Text(actionLabel)
         }
     }
 }

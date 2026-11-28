@@ -1,13 +1,18 @@
 package com.muzrc.netpulseai.ui
 
+import android.Manifest
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,6 +61,18 @@ sealed class UpdateCheckUiState {
     data class Error(val message: String) : UpdateCheckUiState()
 }
 
+data class PermissionHealthState(
+    val notificationsGranted: Boolean = true,
+    val batteryUnrestricted: Boolean = false,
+    val installPackagesGranted: Boolean = false
+) {
+    val allEssentialGranted: Boolean
+        get() = notificationsGranted && batteryUnrestricted
+
+    val allGranted: Boolean
+        get() = notificationsGranted && batteryUnrestricted && installPackagesGranted
+}
+
 class NetPulseViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as NetPulseApp
@@ -82,6 +99,9 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     val snapshots: StateFlow<List<DailyLearningSnapshotEntity>> = dao.observeSnapshots(35)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _permissionState = MutableStateFlow(readPermissionHealthState())
+    val permissionState: StateFlow<PermissionHealthState> = _permissionState.asStateFlow()
 
     private val _selectedMilestone = MutableStateFlow(LearningMilestone.HOURS_24)
     val selectedMilestone: StateFlow<LearningMilestone> = _selectedMilestone.asStateFlow()
@@ -137,6 +157,49 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     private val _uiMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val uiMessages: SharedFlow<String> = _uiMessages.asSharedFlow()
+
+    // --- Semakan & Pintasan Kebenaran Sistem ---
+
+    fun refreshPermissions() {
+        _permissionState.value = readPermissionHealthState()
+    }
+
+    private fun readPermissionHealthState(): PermissionHealthState {
+        return PermissionHealthState(
+            notificationsGranted = areNotificationsAllowed(),
+            batteryUnrestricted = isIgnoringBatteryOptimizations(),
+            installPackagesGranted = canInstallPackages()
+        )
+    }
+
+    fun areNotificationsAllowed(): Boolean {
+        val systemEnabled = runCatching {
+            NotificationManagerCompat.from(app).areNotificationsEnabled()
+        }.getOrDefault(true)
+
+        val runtimeGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                app,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        return systemEnabled && runtimeGranted
+    }
+
+    fun createNotificationSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)
+        }
+    }
+
+    fun createAppInfoSettingsIntent(): Intent {
+        return Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${app.packageName}")
+        )
+    }
 
     // --- Kawalan Enjin Ping ---
 
