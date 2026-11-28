@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import com.muzrc.netpulseai.ai.DailyTrainerWorker
 import com.muzrc.netpulseai.data.AppDatabase
+import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.AppUpdateManager
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ class NetPulseApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ErrorLogManager.installCrashHandler(this)
         createNotificationChannels()
         DailyTrainerWorker.schedule(this)
         appScope.launch {

@@ -46,7 +46,8 @@ object DiagnosticJsonHelper {
         patterns: List<UsagePatternEntity>,
         recentLogs24h: List<PingLogEntity>,
         trafficHistory: List<DailyTrafficEntity>,
-        snapshots: List<DailyLearningSnapshotEntity>
+        snapshots: List<DailyLearningSnapshotEntity>,
+        recentErrors: List<ErrorLogEntry> = emptyList()
     ): String {
         val now = System.currentTimeMillis()
         val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US)
@@ -184,7 +185,23 @@ object DiagnosticJsonHelper {
         }
         root.put("dailyLearningSnapshots", snapArr)
 
-        // 7. Panduan Format Import untuk Penalaan Dua Hala Gemini
+        // 7. 20 Error Log Terkini (untuk diagnostik masalah teknikal)
+        val errArr = JSONArray()
+        recentErrors.take(20).forEach { err ->
+            errArr.put(JSONObject().apply {
+                put("time", isoFormatter.format(Date(err.timestamp)))
+                put("category", err.category.name)
+                put("source", err.source)
+                put("message", err.message)
+                put("occurrences", err.occurrences)
+                if (err.details.isNotBlank()) {
+                    put("details", err.details.take(400))
+                }
+            })
+        }
+        root.put("recentErrors", errArr)
+
+        // 8. Panduan Format Import untuk Penalaan Dua Hala Gemini
         root.put("tuningImportSchemaHint", JSONObject().apply {
             put("profileName", "Tuned Sabah 4G Profile")
             put("selectedDnsId", "cloudflare | google | auto_failover | custom_ip")

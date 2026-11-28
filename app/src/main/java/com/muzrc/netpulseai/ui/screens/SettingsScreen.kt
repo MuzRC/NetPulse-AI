@@ -4,8 +4,10 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,15 +15,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -35,6 +42,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,8 +69,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -72,6 +83,9 @@ import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.data.AppThemeMode
 import com.muzrc.netpulseai.data.DnsCategory
 import com.muzrc.netpulseai.data.DnsPresets
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogEntry
+import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.PingProtocol
 import com.muzrc.netpulseai.service.UpdateDownloadState
 import com.muzrc.netpulseai.ui.NetPulseViewModel
@@ -80,6 +94,7 @@ import com.muzrc.netpulseai.ui.components.formatBytesReadable
 import com.muzrc.netpulseai.ui.theme.StatusActiveGreen
 import com.muzrc.netpulseai.ui.theme.StatusDangerRed
 import com.muzrc.netpulseai.ui.theme.StatusPeakCyan
+import com.muzrc.netpulseai.ui.theme.StatusSleepIndigo
 import com.muzrc.netpulseai.ui.theme.StatusWarningAmber
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -90,6 +105,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
+    val errorLogs by viewModel.errorLogs.collectAsStateWithLifecycle()
     val benchmarkResults by viewModel.benchmarkResults.collectAsStateWithLifecycle()
     val isBenchmarking by viewModel.isBenchmarking.collectAsStateWithLifecycle()
     val updateCheckState by viewModel.updateCheckState.collectAsStateWithLifecycle()
@@ -97,6 +113,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
     var customIpInput by remember(settings.customDnsIp) { mutableStateOf(settings.customDnsIp) }
     var expandDnsList by remember { mutableStateOf(false) }
+    var showErrorLogDialog by remember { mutableStateOf(false) }
 
     val benchmarkLatencyById = remember(benchmarkResults) {
         benchmarkResults.associateBy { it.preset.id }
@@ -784,7 +801,102 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 6. Maklumat Aplikasi & Kredit Pembangun
+        // 6. Daftar Error Log (Diagnostik & Penangkap Crash)
+        item {
+            val hasCrash = errorLogs.any { it.category == ErrorCategory.CRASH }
+            val badgeColor = when {
+                errorLogs.isEmpty() -> StatusActiveGreen
+                hasCrash -> StatusDangerRed
+                else -> StatusWarningAmber
+            }
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BugReport,
+                                contentDescription = null,
+                                tint = badgeColor
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Daftar Error Log",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Merekod crash, ralat rangkaian, servis & kemaskini (had 100 rekod).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(badgeColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "${errorLogs.size} ralat",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeColor
+                            )
+                        }
+                    }
+
+                    val latestError = errorLogs.firstOrNull()
+                    if (latestError != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Terkini (${ErrorLogManager.formatTimestamp(latestError.timestamp)}): [${latestError.category.label}] ${latestError.message}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { showErrorLogDialog = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Lihat Log (${errorLogs.size})")
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.copyErrorLogsToClipboard() },
+                            enabled = errorLogs.isNotEmpty(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Salin", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Salin")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Maklumat Aplikasi & Kredit Pembangun
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -822,6 +934,168 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                 }
             }
         }
+    }
+
+    if (showErrorLogDialog) {
+        ErrorLogViewerDialog(
+            logs = errorLogs,
+            onCopyAll = { viewModel.copyErrorLogsToClipboard() },
+            onClearAll = { viewModel.clearErrorLogs() },
+            onDismiss = { showErrorLogDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ErrorLogViewerDialog(
+    logs: List<ErrorLogEntry>,
+    onCopyAll: () -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Daftar Error Log (${logs.size})")
+            }
+        },
+        text = {
+            if (logs.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = StatusActiveGreen,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Bersih! Tiada sebarang ralat direkodkan setakat ini.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(logs, key = { it.id }) { entry ->
+                        ErrorLogItemCard(entry = entry)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (logs.isNotEmpty()) {
+                    TextButton(onClick = onClearAll) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = StatusDangerRed,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Padam", color = StatusDangerRed)
+                    }
+                    FilledTonalButton(onClick = onCopyAll) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Salin Semua")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Tutup")
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ErrorLogItemCard(entry: ErrorLogEntry) {
+    var expanded by remember(entry.id) { mutableStateOf(false) }
+    val catColor = errorCategoryColor(entry.category)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(enabled = entry.details.isNotBlank()) { expanded = !expanded }
+            .padding(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(catColor.copy(alpha = 0.18f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (entry.occurrences > 1) "${entry.category.label} x${entry.occurrences}" else entry.category.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = catColor
+                )
+            }
+            Text(
+                text = ErrorLogManager.formatTimestamp(entry.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = entry.source,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = entry.message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        if (entry.details.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (expanded) entry.details else "Ketik untuk lihat butiran teknikal...",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = if (expanded) FontFamily.Monospace else FontFamily.Default
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun errorCategoryColor(category: ErrorCategory): Color {
+    return when (category) {
+        ErrorCategory.CRASH -> StatusDangerRed
+        ErrorCategory.NETWORK -> StatusWarningAmber
+        ErrorCategory.UPDATE -> StatusPeakCyan
+        ErrorCategory.SERVICE -> StatusSleepIndigo
+        ErrorCategory.JSON -> StatusWarningAmber
+        ErrorCategory.SYSTEM -> Color(0xFF90A4AE)
     }
 }
 

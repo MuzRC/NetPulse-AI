@@ -30,9 +30,12 @@ import com.muzrc.netpulseai.ai.SensorSnapshot
 import com.muzrc.netpulseai.data.AppDatabase
 import com.muzrc.netpulseai.data.DailyTrafficEntity
 import com.muzrc.netpulseai.data.DnsPresets
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.PingLogEntity
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.LightweightPinger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,6 +119,7 @@ class PulseForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        ErrorLogManager.init(this)
         val app = application as NetPulseApp
         db = app.database
         prefsRepo = app.preferencesRepository
@@ -167,6 +171,13 @@ class PulseForegroundService : Service() {
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
                     flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval)
+                }.onFailure { err ->
+                    ErrorLogManager.log(
+                        ErrorCategory.SERVICE,
+                        "PulseForegroundService.onDestroyFlush",
+                        err.localizedMessage ?: "Gagal simpan baki snapshot semasa servis dihentikan",
+                        err
+                    )
                 }
             }
         }
@@ -186,159 +197,179 @@ class PulseForegroundService : Service() {
             lastSnapshotFlushMillis = System.currentTimeMillis()
 
             while (isActive) {
-                val cycleStartMillis = System.currentTimeMillis()
-                val settings = prefsRepo.getCurrentSettings()
-                val sensor = sensorMonitor.captureSnapshot()
-                val dao = db.appDao()
+                try {
+                    val cycleStartMillis = System.currentTimeMillis()
+                    val settings = prefsRepo.getCurrentSettings()
+                    val sensor = sensorMonitor.captureSnapshot()
+                    val dao = db.appDao()
 
-                if (currentTrackedDateKey.isBlank()) {
-                    currentTrackedDateKey = sensor.dateKey
-                } else if (currentTrackedDateKey != sensor.dateKey) {
-                    // Pertukaran hari tengah malam -> simpan baki snapshot hari semalam
-                    flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
-                    currentTrackedDateKey = sensor.dateKey
-                }
-
-                val currentPattern = dao.getPattern(sensor.dayType, sensor.bucketIndex)
-                val nextBucket = (sensor.bucketIndex + 1) % 96
-                val nextPattern = dao.getPattern(sensor.dayType, nextBucket)
-
-                val decision = aiEngine.evaluateDecision(
-                    sensor = sensor,
-                    settings = settings,
-                    currentPattern = currentPattern,
-                    nextPattern = nextPattern,
-                    consecutiveTimeouts = consecutiveTimeouts
-                )
-
-                var pingLatency = _liveStatus.value.lastLatencyMs
-                var pingSuccess = _liveStatus.value.lastPingSuccess
-                var usedTargetIp = _liveStatus.value.activeTargetIp
-                var pingBytesRx = 0L
-                var pingBytesTx = 0L
-                var didPing = false
-
-                if (decision.shouldPingNow) {
-                    val targetIps = DnsPresets.resolveTargetIps(settings.selectedDnsId, settings.customDnsIp)
-                    val result = pinger.pingWithFailover(
-                        targetIps = targetIps,
-                        protocol = settings.pingProtocol
-                    )
-                    didPing = true
-                    pingSuccess = result.success
-                    pingLatency = if (result.success) result.latencyMs else -1
-                    usedTargetIp = result.targetIp
-                    pingBytesRx = result.bytesReceived
-                    pingBytesTx = result.bytesSent
-
-                    sessionPingCount++
-                    sessionAppBytes += result.totalBytes
-
-                    if (result.success) {
-                        if (decision.isZombieTrigger) {
-                            sessionZombieRecoveries++
-                            pendingZombieCount++
-                        }
-                        consecutiveTimeouts = 0
-                    } else {
-                        consecutiveTimeouts++
+                    if (currentTrackedDateKey.isBlank()) {
+                        currentTrackedDateKey = sensor.dateKey
+                    } else if (currentTrackedDateKey != sensor.dateKey) {
+                        // Pertukaran hari tengah malam -> simpan baki snapshot hari semalam
+                        flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
+                        currentTrackedDateKey = sensor.dateKey
                     }
 
-                    // Simpan log ping untuk graf & diagnostik 24 jam
-                    dao.insertLog(
-                        PingLogEntity(
-                            timestamp = sensor.timestampMillis,
-                            targetIp = result.targetIp,
-                            latencyMs = pingLatency,
-                            success = result.success,
-                            networkType = sensor.networkKind.name,
-                            signalLevel = sensor.signalLevel,
-                            batteryTempC = sensor.batteryTempC,
-                            batteryLevel = sensor.batteryPercent,
-                            isCharging = sensor.isCharging,
-                            engineState = decision.state.name,
-                            bytesUsedByPing = result.totalBytes
+                    val currentPattern = dao.getPattern(sensor.dayType, sensor.bucketIndex)
+                    val nextBucket = (sensor.bucketIndex + 1) % 96
+                    val nextPattern = dao.getPattern(sensor.dayType, nextBucket)
+
+                    val decision = aiEngine.evaluateDecision(
+                        sensor = sensor,
+                        settings = settings,
+                        currentPattern = currentPattern,
+                        nextPattern = nextPattern,
+                        consecutiveTimeouts = consecutiveTimeouts
+                    )
+
+                    var pingLatency = _liveStatus.value.lastLatencyMs
+                    var pingSuccess = _liveStatus.value.lastPingSuccess
+                    var usedTargetIp = _liveStatus.value.activeTargetIp
+                    var pingBytesRx = 0L
+                    var pingBytesTx = 0L
+                    var didPing = false
+
+                    if (decision.shouldPingNow) {
+                        val targetIps = DnsPresets.resolveTargetIps(settings.selectedDnsId, settings.customDnsIp)
+                        val result = pinger.pingWithFailover(
+                            targetIps = targetIps,
+                            protocol = settings.pingProtocol
                         )
+                        didPing = true
+                        pingSuccess = result.success
+                        pingLatency = if (result.success) result.latencyMs else -1
+                        usedTargetIp = result.targetIp
+                        pingBytesRx = result.bytesReceived
+                        pingBytesTx = result.bytesSent
+
+                        sessionPingCount++
+                        sessionAppBytes += result.totalBytes
+
+                        if (result.success) {
+                            if (decision.isZombieTrigger) {
+                                sessionZombieRecoveries++
+                                pendingZombieCount++
+                            }
+                            consecutiveTimeouts = 0
+                        } else {
+                            consecutiveTimeouts++
+                            if (consecutiveTimeouts == 2 || consecutiveTimeouts % 5 == 0) {
+                                ErrorLogManager.logDetails(
+                                    category = ErrorCategory.NETWORK,
+                                    source = "PulseForegroundService.ping",
+                                    message = "Ping gagal ke ${result.targetIp} (${consecutiveTimeouts}x berturut)",
+                                    details = "Rangkaian=${sensor.networkKind.label}, Isyarat=${sensor.signalLevel}, Ralat=${result.errorMessage ?: "Timeout"}"
+                                )
+                            }
+                        }
+
+                        // Simpan log ping untuk graf & diagnostik 24 jam
+                        dao.insertLog(
+                            PingLogEntity(
+                                timestamp = sensor.timestampMillis,
+                                targetIp = result.targetIp,
+                                latencyMs = pingLatency,
+                                success = result.success,
+                                networkType = sensor.networkKind.name,
+                                signalLevel = sensor.signalLevel,
+                                batteryTempC = sensor.batteryTempC,
+                                batteryLevel = sensor.batteryPercent,
+                                isCharging = sensor.isCharging,
+                                engineState = decision.state.name,
+                                bytesUsedByPing = result.totalBytes
+                            )
+                        )
+                    } else {
+                        if (decision.state == EngineState.THERMAL_PAUSE) {
+                            pendingThermalPauses++
+                        }
+                        if (decision.state == EngineState.NO_NETWORK) {
+                            consecutiveTimeouts = 0
+                        }
+                    }
+
+                    // Kemas kini pembelajaran 96 blok masa dalam Room DB
+                    val updatedPattern = aiEngine.computeUpdatedPattern(
+                        existing = currentPattern,
+                        sensor = sensor,
+                        pingLatencyMs = if (didPing) pingLatency else null,
+                        pingSucceeded = if (didPing) pingSuccess else null
                     )
-                } else {
-                    if (decision.state == EngineState.THERMAL_PAUSE) {
-                        pendingThermalPauses++
+                    dao.upsertPattern(updatedPattern)
+
+                    // Kemas kini statistik trafik harian (Data Keseluruhan Peranti vs Data Ping NetPulse AI)
+                    updateDailyTraffic(
+                        sensor = sensor,
+                        pingRxBytes = pingBytesRx,
+                        pingTxBytes = pingBytesTx,
+                        pingIncrement = if (didPing) 1 else 0
+                    )
+
+                    val dnsName = DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp)
+                    val newStatus = PulseLiveStatus(
+                        isRunning = true,
+                        engineState = decision.state,
+                        lastLatencyMs = pingLatency,
+                        lastPingSuccess = pingSuccess,
+                        activeTargetIp = usedTargetIp,
+                        dnsDisplayName = dnsName,
+                        networkKind = sensor.networkKind,
+                        signalLevel = sensor.signalLevel,
+                        batteryTempC = sensor.batteryTempC,
+                        batteryPercent = sensor.batteryPercent,
+                        isCharging = sensor.isCharging,
+                        nextIntervalSec = decision.nextDelaySeconds,
+                        currentBucketScore = decision.bucketScore,
+                        decisionReason = decision.reason,
+                        sessionPingCount = sessionPingCount,
+                        sessionAppBytes = sessionAppBytes,
+                        sessionZombieRecoveries = sessionZombieRecoveries,
+                        lastUpdatedMillis = System.currentTimeMillis()
+                    )
+                    _liveStatus.value = newStatus
+                    notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
+
+                    // Tidur secara pasif (tanpa CPU wakelock), tetapi bangun segera jika skrin hidup atau rangkaian bertukar
+                    val waitMillis = (decision.nextDelaySeconds * 1000L).coerceAtLeast(3_000L)
+                    val wokeEarly = withTimeoutOrNull(waitMillis) {
+                        wakeChannel.receive()
+                        true
+                    } ?: false
+
+                    val elapsedSec = ((System.currentTimeMillis() - cycleStartMillis) / 1000L)
+                        .toInt()
+                        .coerceIn(1, decision.nextDelaySeconds + 5)
+
+                    when (decision.state) {
+                        EngineState.AI_SLEEP,
+                        EngineState.DOZE_SLEEP,
+                        EngineState.BATTERY_ECO,
+                        EngineState.THERMAL_PAUSE,
+                        EngineState.NO_NETWORK -> pendingSleepSec += elapsedSec
+                        else -> pendingActiveSec += elapsedSec
                     }
-                    if (decision.state == EngineState.NO_NETWORK) {
-                        consecutiveTimeouts = 0
+
+                    flushPendingSnapshotIfNeeded(
+                        dateKey = sensor.dateKey,
+                        force = false,
+                        latestIntervalSec = decision.nextDelaySeconds
+                    )
+
+                    // Debounce kecil jika bangun awal supaya tidak berulang terlalu rapat
+                    if (wokeEarly) {
+                        delay(1_500L)
                     }
-                }
-
-                // Kemas kini pembelajaran 96 blok masa dalam Room DB
-                val updatedPattern = aiEngine.computeUpdatedPattern(
-                    existing = currentPattern,
-                    sensor = sensor,
-                    pingLatencyMs = if (didPing) pingLatency else null,
-                    pingSucceeded = if (didPing) pingSuccess else null
-                )
-                dao.upsertPattern(updatedPattern)
-
-                // Kemas kini statistik trafik harian (Data Keseluruhan Peranti vs Data Ping NetPulse AI)
-                updateDailyTraffic(
-                    sensor = sensor,
-                    pingRxBytes = pingBytesRx,
-                    pingTxBytes = pingBytesTx,
-                    pingIncrement = if (didPing) 1 else 0
-                )
-
-                val dnsName = DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp)
-                val newStatus = PulseLiveStatus(
-                    isRunning = true,
-                    engineState = decision.state,
-                    lastLatencyMs = pingLatency,
-                    lastPingSuccess = pingSuccess,
-                    activeTargetIp = usedTargetIp,
-                    dnsDisplayName = dnsName,
-                    networkKind = sensor.networkKind,
-                    signalLevel = sensor.signalLevel,
-                    batteryTempC = sensor.batteryTempC,
-                    batteryPercent = sensor.batteryPercent,
-                    isCharging = sensor.isCharging,
-                    nextIntervalSec = decision.nextDelaySeconds,
-                    currentBucketScore = decision.bucketScore,
-                    decisionReason = decision.reason,
-                    sessionPingCount = sessionPingCount,
-                    sessionAppBytes = sessionAppBytes,
-                    sessionZombieRecoveries = sessionZombieRecoveries,
-                    lastUpdatedMillis = System.currentTimeMillis()
-                )
-                _liveStatus.value = newStatus
-                notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
-
-                // Tidur secara pasif (tanpa CPU wakelock), tetapi bangun segera jika skrin hidup atau rangkaian bertukar
-                val waitMillis = (decision.nextDelaySeconds * 1000L).coerceAtLeast(3_000L)
-                val wokeEarly = withTimeoutOrNull(waitMillis) {
-                    wakeChannel.receive()
-                    true
-                } ?: false
-
-                val elapsedSec = ((System.currentTimeMillis() - cycleStartMillis) / 1000L)
-                    .toInt()
-                    .coerceIn(1, decision.nextDelaySeconds + 5)
-
-                when (decision.state) {
-                    EngineState.AI_SLEEP,
-                    EngineState.DOZE_SLEEP,
-                    EngineState.BATTERY_ECO,
-                    EngineState.THERMAL_PAUSE,
-                    EngineState.NO_NETWORK -> pendingSleepSec += elapsedSec
-                    else -> pendingActiveSec += elapsedSec
-                }
-
-                flushPendingSnapshotIfNeeded(
-                    dateKey = sensor.dateKey,
-                    force = false,
-                    latestIntervalSec = decision.nextDelaySeconds
-                )
-
-                // Debounce kecil jika bangun awal supaya tidak berulang terlalu rapat
-                if (wokeEarly) {
-                    delay(1_500L)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    ErrorLogManager.log(
+                        category = ErrorCategory.SERVICE,
+                        source = "PulseForegroundService.loop",
+                        message = e.localizedMessage ?: "Ralat tidak dijangka dalam kitaran enjin",
+                        throwable = e
+                    )
+                    delay(10_000L)
                 }
             }
         }
@@ -513,6 +544,13 @@ class PulseForegroundService : Service() {
         runCatching {
             connectivityManager.registerNetworkCallback(request, callback)
             networkCallback = callback
+        }.onFailure { err ->
+            ErrorLogManager.log(
+                ErrorCategory.SERVICE,
+                "PulseForegroundService.registerNetworkCallback",
+                err.localizedMessage ?: "Gagal mendaftar pemerhati rangkaian",
+                err
+            )
         }
     }
 

@@ -10,6 +10,8 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UsagePatternEntity
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -197,7 +199,13 @@ class SensorMonitor(private val context: Context) {
             }
 
             Triple(kind, true, signalLevel)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ErrorLogManager.log(
+                category = ErrorCategory.SYSTEM,
+                source = "SensorMonitor.readNetworkState",
+                message = e.localizedMessage ?: "Gagal membaca status rangkaian",
+                throwable = e
+            )
             Triple(NetworkKind.NONE, false, -1)
         }
     }
@@ -243,7 +251,13 @@ class SensorMonitor(private val context: Context) {
                 val isCharging = plugged != 0
                 Triple(tempC, pct, isCharging)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ErrorLogManager.log(
+                category = ErrorCategory.SYSTEM,
+                source = "SensorMonitor.readBatteryState",
+                message = e.localizedMessage ?: "Gagal membaca suhu/paras bateri",
+                throwable = e
+            )
             Triple(32.0f, 100, false)
         }
     }

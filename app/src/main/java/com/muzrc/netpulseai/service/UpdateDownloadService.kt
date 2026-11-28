@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import com.muzrc.netpulseai.MainActivity
 import com.muzrc.netpulseai.NetPulseApp
 import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.network.AppUpdateManager
 import com.muzrc.netpulseai.network.UpdateInfo
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +66,7 @@ class UpdateDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        ErrorLogManager.init(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         updateManager = (application as NetPulseApp).updateManager
     }
@@ -155,6 +158,12 @@ class UpdateDownloadService : Service() {
                     },
                     onFailure = { err ->
                         val msg = err.localizedMessage ?: "Muat turun kemaskini gagal."
+                        ErrorLogManager.log(
+                            ErrorCategory.UPDATE,
+                            "UpdateDownloadService",
+                            msg,
+                            err
+                        )
                         _downloadState.value = UpdateDownloadState.Failed(msg)
                         postFailedNotification(msg)
                     }

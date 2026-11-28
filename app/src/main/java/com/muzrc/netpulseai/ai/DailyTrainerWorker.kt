@@ -8,6 +8,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.muzrc.netpulseai.data.AppDatabase
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogManager
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -27,6 +29,7 @@ class DailyTrainerWorker(
 
     override suspend fun doWork(): Result {
         return try {
+            ErrorLogManager.init(applicationContext)
             val db = AppDatabase.getInstance(applicationContext)
             val dao = db.appDao()
             val aiEngine = AdaptiveAiEngine()
@@ -85,7 +88,13 @@ class DailyTrainerWorker(
             dao.pruneOldSnapshots(pruneDateKey)
 
             Result.success()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ErrorLogManager.log(
+                category = ErrorCategory.SERVICE,
+                source = "DailyTrainerWorker",
+                message = e.localizedMessage ?: "Gagal menjalankan kemaskini model harian",
+                throwable = e
+            )
             Result.retry()
         }
     }

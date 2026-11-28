@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.muzrc.netpulseai.BuildConfig
+import com.muzrc.netpulseai.data.ErrorCategory
+import com.muzrc.netpulseai.data.ErrorLogManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -57,7 +59,9 @@ class AppUpdateManager(private val context: Context) {
             try {
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    return@withContext UpdateCheckResult.Error("Gagal semak kemaskini (HTTP $code).")
+                    val msg = "Gagal semak kemaskini (HTTP $code)."
+                    ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.checkForUpdate", msg, urlWithBust)
+                    return@withContext UpdateCheckResult.Error(msg)
                 }
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val json = JSONObject(body)
@@ -72,7 +76,9 @@ class AppUpdateManager(private val context: Context) {
                 val updatedAt = json.optString("updatedAt", "")
 
                 if (verCode <= 0 || apkUrl.isBlank()) {
-                    return@withContext UpdateCheckResult.Error("Maklumat version.json tidak lengkap.")
+                    val msg = "Maklumat version.json tidak lengkap."
+                    ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.checkForUpdate", msg, body.take(300))
+                    return@withContext UpdateCheckResult.Error(msg)
                 }
 
                 val info = UpdateInfo(
@@ -95,7 +101,9 @@ class AppUpdateManager(private val context: Context) {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            UpdateCheckResult.Error("Gagal menghubungi GitHub: ${e.localizedMessage ?: "Ralat rangkaian"}")
+            val msg = "Gagal menghubungi GitHub: ${e.localizedMessage ?: "Ralat rangkaian"}"
+            ErrorLogManager.log(ErrorCategory.UPDATE, "AppUpdateManager.checkForUpdate", msg, e)
+            UpdateCheckResult.Error(msg)
         }
     }
 
@@ -125,9 +133,9 @@ class AppUpdateManager(private val context: Context) {
             conn = openFollowedConnection(info.apkUrl)
             val code = conn.responseCode
             if (code !in 200..299) {
-                return@withContext Result.failure(
-                    IllegalStateException("Muat turun ditolak pelayan (HTTP $code).")
-                )
+                val msg = "Muat turun ditolak pelayan (HTTP $code)."
+                ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.downloadApk", msg, info.apkUrl)
+                return@withContext Result.failure(IllegalStateException(msg))
             }
 
             val serverLength = conn.contentLengthLong
@@ -139,11 +147,9 @@ class AppUpdateManager(private val context: Context) {
 
             // Semak awal jika Content-Length pelayan sudah pelik/berbeza jauh daripada version.json
             if (info.expectedSizeBytes > 0L && serverLength > 0L && serverLength != info.expectedSizeBytes) {
-                return@withContext Result.failure(
-                    IllegalStateException(
-                        "Saiz fail pelayan ($serverLength B) tidak sepadan dengan saiz rasmi release (${info.expectedSizeBytes} B)."
-                    )
-                )
+                val msg = "Saiz fail pelayan ($serverLength B) tidak sepadan dengan saiz rasmi release (${info.expectedSizeBytes} B)."
+                ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.downloadApk", msg, info.apkUrl)
+                return@withContext Result.failure(IllegalStateException(msg))
             }
 
             val digest = MessageDigest.getInstance("SHA-256")
@@ -184,26 +190,31 @@ class AppUpdateManager(private val context: Context) {
             val actualFileSize = partFile.length()
             if (actualFileSize <= 0L) {
                 partFile.delete()
-                return@withContext Result.failure(IllegalStateException("Fail APK yang dimuat turun kosong."))
+                val msg = "Fail APK yang dimuat turun kosong."
+                ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.downloadApk", msg)
+                return@withContext Result.failure(IllegalStateException(msg))
             }
 
             // 2. Pengesahan ketat saiz fail sebenar berbanding saiz rasmi GitHub Release
             if (info.expectedSizeBytes > 0L && actualFileSize != info.expectedSizeBytes) {
                 partFile.delete()
-                return@withContext Result.failure(
-                    IllegalStateException(
-                        "Pengesahan saiz gagal! Dimuat turun: $actualFileSize B, Sepatutnya: ${info.expectedSizeBytes} B."
-                    )
-                )
+                val msg = "Pengesahan saiz gagal! Dimuat turun: $actualFileSize B, Sepatutnya: ${info.expectedSizeBytes} B."
+                ErrorLogManager.logDetails(ErrorCategory.UPDATE, "AppUpdateManager.verifySize", msg)
+                return@withContext Result.failure(IllegalStateException(msg))
             }
 
             // 3. Pengesahan ketat cincangan SHA-256
             val computedSha256 = digest.digest().joinToString("") { "%02x".format(it) }
             if (info.expectedSha256.isNotBlank() && !computedSha256.equals(info.expectedSha256, ignoreCase = true)) {
                 partFile.delete()
-                return@withContext Result.failure(
-                    IllegalStateException("Pengesahan SHA-256 gagal! Fail mungkin rosak semasa muat turun.")
+                val msg = "Pengesahan SHA-256 gagal! Fail mungkin rosak semasa muat turun."
+                ErrorLogManager.logDetails(
+                    ErrorCategory.UPDATE,
+                    "AppUpdateManager.verifySha256",
+                    msg,
+                    "Expected=${info.expectedSha256}\nActual=$computedSha256"
                 )
+                return@withContext Result.failure(IllegalStateException(msg))
             }
 
             // 4. Tukar nama fail .part kepada .apk rasmi
@@ -217,6 +228,12 @@ class AppUpdateManager(private val context: Context) {
         } catch (e: Exception) {
             partFile.delete()
             finalFile.delete()
+            ErrorLogManager.log(
+                ErrorCategory.UPDATE,
+                "AppUpdateManager.downloadAndVerifyApk",
+                e.localizedMessage ?: "Ralat semasa muat turun APK",
+                e
+            )
             Result.failure(e)
         } finally {
             conn?.disconnect()
@@ -254,7 +271,13 @@ class AppUpdateManager(private val context: Context) {
             val intent = createInstallApkIntent(apkFile)
             context.startActivity(intent)
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ErrorLogManager.log(
+                ErrorCategory.UPDATE,
+                "AppUpdateManager.launchApkInstaller",
+                e.localizedMessage ?: "Gagal membuka pemasang APK",
+                e
+            )
             false
         }
     }
