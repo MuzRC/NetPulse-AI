@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+**/build/
+.kotlin/
+
+# Local config (SDK path, secrets)
+local.properties
+*.keystore
+*.jks
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS
+.DS_Store
+Thumbs.db
