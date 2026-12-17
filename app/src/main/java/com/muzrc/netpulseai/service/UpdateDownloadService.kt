@@ -26,8 +26,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -47,6 +50,11 @@ sealed class UpdateDownloadState {
         val versionName: String,
         val verifiedSizeBytes: Long
     ) : UpdateDownloadState()
+    data class Installing(
+        val apkFile: File,
+        val versionName: String,
+        val verifiedSizeBytes: Long
+    ) : UpdateDownloadState()
     data class Failed(val message: String) : UpdateDownloadState()
 }
 
@@ -54,7 +62,8 @@ sealed class UpdateDownloadState {
  * Dedicated Background Service for APK Update Downloads:
  * - Continues downloading smoothly even with the screen turned off (ForegroundService + PARTIAL_WAKE_LOCK)
  * - Verifies exact byte size & SHA-256 via AppUpdateManager
- * - Launches the APK installer automatically upon completion and posts a tap-to-install notification
+ * - Marks ReadyToInstall & posts a clean notification opening Settings -> Install Update Now
+ *   (no unsafe background activity auto-launch that can collide with manual taps)
  */
 class UpdateDownloadService : Service() {
 
@@ -157,12 +166,7 @@ class UpdateDownloadService : Service() {
                             versionName = info.versionName,
                             verifiedSizeBytes = verifiedSize
                         )
-                        postInstallReadyNotification(info.versionName, verifiedFile, verifiedSize)
-
-                        // Launch APK installer immediately if permission is granted
-                        if (updateManager.canRequestPackageInstalls()) {
-                            updateManager.launchApkInstaller(verifiedFile)
-                        }
+                        postInstallReadyNotification(info.versionName, verifiedSize)
                     },
                     onFailure = { err ->
                         val msg = err.localizedMessage ?: loc().getString(R.string.update_dl_failed_generic)
@@ -205,6 +209,7 @@ class UpdateDownloadService : Service() {
             10,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_OPEN_TAB, MainActivity.TAB_SETTINGS)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -232,21 +237,24 @@ class UpdateDownloadService : Service() {
             .build()
     }
 
-    private fun postInstallReadyNotification(versionName: String, apkFile: File, sizeBytes: Long) {
+    private fun postInstallReadyNotification(versionName: String, sizeBytes: Long) {
         val locCtx = loc()
-        val installIntent = updateManager.createInstallApkIntent(apkFile)
-        val pendingInstall = PendingIntent.getActivity(
+        val openSettingsIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            putExtra(MainActivity.EXTRA_OPEN_TAB, MainActivity.TAB_SETTINGS)
+        }
+        val pendingOpen = PendingIntent.getActivity(
             this,
             20,
-            installIntent,
+            openSettingsIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notif = NotificationCompat.Builder(this, NetPulseApp.CHANNEL_UPDATE_COMPLETE)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(locCtx.getString(R.string.notif_dl_ready_title, versionName))
-            .setContentText(locCtx.getString(R.string.notif_dl_ready_text, formatMb(sizeBytes)))
-            .setContentIntent(pendingInstall)
+            .setContentText(locCtx.getString(R.string.notif_dl_ready_open_text, formatMb(sizeBytes)))
+            .setContentIntent(pendingOpen)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
@@ -274,7 +282,6 @@ class UpdateDownloadService : Service() {
                 "NetPulseAI::UpdateDownloadWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                // 15-minute safety cap so wakelock never gets stuck
                 acquire(15 * 60 * 1000L)
             }
         }
@@ -315,6 +322,37 @@ class UpdateDownloadService : Service() {
 
         private val _downloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
         val downloadState: StateFlow<UpdateDownloadState> = _downloadState.asStateFlow()
+
+        private val _installFeedback = MutableSharedFlow<String>(extraBufferCapacity = 4)
+        val installFeedback: SharedFlow<String> = _installFeedback.asSharedFlow()
+
+        fun markInstalling(apkFile: File, versionName: String, verifiedSizeBytes: Long) {
+            _downloadState.value = UpdateDownloadState.Installing(
+                apkFile = apkFile,
+                versionName = versionName,
+                verifiedSizeBytes = verifiedSizeBytes
+            )
+        }
+
+        fun restoreReadyToInstall(apkFile: File, versionName: String, verifiedSizeBytes: Long) {
+            _downloadState.value = UpdateDownloadState.ReadyToInstall(
+                apkFile = apkFile,
+                versionName = versionName,
+                verifiedSizeBytes = verifiedSizeBytes
+            )
+        }
+
+        fun markInstallFailed(message: String) {
+            _downloadState.value = UpdateDownloadState.Failed(message)
+        }
+
+        fun clearAfterSuccess() {
+            _downloadState.value = UpdateDownloadState.Idle
+        }
+
+        fun emitInstallFeedback(message: String) {
+            _installFeedback.tryEmit(message)
+        }
 
         fun resetState() {
             if (_downloadState.value !is UpdateDownloadState.Downloading &&

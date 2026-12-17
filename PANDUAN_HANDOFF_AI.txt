@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Patch Logik Enjin #1 Siap)
+Kemaskini Terakhir: 2026-12-17 (Patch Pembaikan In-App Updater #1 Siap)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -53,6 +53,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 │           │               │   └── LightweightPinger.kt
 │           │               ├── service
 │           │               │   ├── BootReceiver.kt
+│           │               │   ├── InstallResultReceiver.kt
 │           │               │   ├── PulseForegroundService.kt
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── ui
@@ -92,8 +93,8 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 ├── settings.gradle.kts
 └── version.json
 
-27 directories, 47 files
-[Nota Struktur: Tiada fail baharu ditambah; Patch Logik Enjin #1 mengemaskini 5 fail sedia ada + PANDUAN_HANDOFF_AI.txt. Skema Room Database kekal tidak berubah.]
+27 directories, 48 files
+[Nota Struktur: Ditambah service/InstallResultReceiver.kt pada Patch Updater #1. Skema Room Database kekal tidak berubah.]
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -102,35 +103,28 @@ REKOD STATUS KERJA (PERATURAN #7)
 - Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
 - Jana dan kemaskini fail PANDUAN_HANDOFF_AI.txt dengan 7 peraturan tetap & struktur berkunci.
 - Naik taraf Dwibahasa penuh (System / English / Melayu, default English):
-  * Fasa 1 (NetPulse-AI_Dwibahasa_Fasa1.zip), Fasa 2 (NetPulse-AI_Dwibahasa_Fasa2.zip), Fasa 3 (NetPulse-AI_Dwibahasa_Fasa3.zip).
-  * Tampalan Build #1 (Fix1) & #2 (Fix2) — berjaya bina & jalan v1.0.22 di peranti tanpa ralat (0 error log).
-- Semakan laporan diagnostik 19 hari (netpulse-ai-report-20261217-1529.json) serta audit DailyTrainerWorker.kt & AppDao.kt.
-- PATCH LOGIK ENJIN #1 (SIAP - NetPulse-AI_Enjin_Patch1.zip):
-  * AdaptiveAiEngine.kt:
-    - Tambah hysteresis haba 1.5°C (elak kitaran jeda/sambung berulang di 39.9°C <-> 40.0°C).
-    - Tambah backoff pintar pada Zombie Recovery (elak spam ping 10s jika talian ISP terputus lama).
-    - Tukar ambang trafik kepada kadar bait/saat (bytes/sec) + pemberat EMA berkadar tempoh kitaran (elak kitaran aktif 18s menenggelamkan mod tidur 60-90s).
-    - Tambah AI Sleep adaptif untuk jadual/syif bergilir (masuk AI Sleep selepas 3 kitaran skrin padam tanpa trafik).
-    - Rekod observedMaxTempC sebenar dalam refreshDailySnapshot walaupun semasa THERMAL_PAUSE.
-  * PulseForegroundService.kt:
-    - Kira insiden thermalPauses hanya pada peralihan masuk THERMAL_PAUSE (bukan setiap kitaran/bangun skrin).
-    - Jejak pendingMaxTempC sebenar setiap kitaran dan hantar ke snapshot harian.
-    - Jejak tempoh kitaran sebenar (lastCycleElapsedSec) & quietScreenOffStreak untuk enjin AI.
-  * DailyTrainerWorker.kt:
-    - Baiki Decay Factor harian supaya berjalan pada semua blok berdata (bukan hanya >3 hari) agar blok jadual syif lama serta timeoutHotspots sentiasa relevan dengan 5-7 hari terkini.
-    - Gunakan teks ralat dwibahasa (err_daily_trainer_failed) & LocaleManager.
-  * res/values/strings.xml & res/values-ms/strings.xml:
-    - Tambah 3 kunci teks dwibahasa (decision_thermal_cooldown, decision_ai_sleep_idle, err_daily_trainer_failed).
+  * Fasa 1, Fasa 2, Fasa 3 + Tampalan Build #1 & #2 (berjaya jalan v1.0.22 tanpa ralat).
+- Patch Logik Enjin #1 (NetPulse-AI_Enjin_Patch1.zip):
+  * Hysteresis haba 1.5°C, rekod maxTempC sebenar, kiraan tepat thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay harian (siap bina v1.0.24).
+- PATCH PEMBAIKAN IN-APP UPDATER #1 (SIAP - NetPulse-AI_Updater_Fix1.zip):
+  * Tambah service/InstallResultReceiver.kt — penerima status PackageInstaller.Session (STATUS_PENDING_USER_ACTION, STATUS_SUCCESS, STATUS_FAILURE_ABORTED & pemulihan automatik PulseForegroundService jika pemasangan dibatalkan/gagal).
+  * Kemaskini network/AppUpdateManager.kt — tukar ke Android PackageInstaller.Session API rasmi (salin APK terus ke staging sistem Android, padam sesi lama yang tergantung, serta sandaran fallback).
+  * Kemaskini service/PulseForegroundService.kt — tambah ACTION_PAUSE_FOR_UPDATE & pauseForUpdate() untuk jeda servis sementara sebelum pasang APK tanpa mematikan tetapan isServiceEnabled.
+  * Kemaskini service/BootReceiver.kt & AndroidManifest.xml — daftar ACTION_MY_PACKAGE_REPLACED untuk padam fail cache APK dan sambung semula enjin secara automatik selepas kemaskini selesai; daftar InstallResultReceiver.
+  * Kemaskini service/UpdateDownloadService.kt — hentikan auto-launch latar belakang yang boleh bertindih, tambah status Installing & aliran maklum balas pemasangan, notifikasi siap buka terus tab Tetapan.
+  * Kemaskini MainActivity.kt — sokong EXTRA_OPEN_TAB (onCreate & onNewIntent) supaya ketik notifikasi terus buka tab Tetapan.
+  * Kemaskini ui/NetPulseViewModel.kt & ui/screens/SettingsScreen.kt — kunci anti-tekan berganda, jeda enjin 350ms sebelum commit sesi, paparan kemajuan Installing + butang Buka Semula Pemasang.
+  * Kemaskini res/values/strings.xml & res/values-ms/strings.xml (9 kunci teks dwibahasa baharu).
   * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Enjin_Patch1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
+- Ekstrak NetPulse-AI_Updater_Fix1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
 
 [DALAM PERANCANGAN]
-- Pasang APK baharu dan semak laporan diagnostik selepas 24–72 jam (pastikan thermalPauses terkawal, maxTempC tepat, dan nisbah AI Sleep meningkat lebih baik).
-- Tunggu arahan lanjut daripada pengguna jika mahu tambah Profil JSON Talaan atau ciri baharu lain.
+- Pasang versi baharu (contoh v1.0.25+) dan uji proses kemaskini dalam app pada versi seterusnya (semak tiada lagi sangkut di "Installing..." dan enjin bersambung automatik selepas siap pasang).
+- Semak laporan diagnostik 24–72 jam selepas Patch Enjin #1 untuk nilai kesan hysteresis haba dan AI Sleep.
 
 ================================================================================
 ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Enjin_Patch1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki logik enjin AI: hysteresis haba, maxTempC sebenar, EMA berkadar masa & daily decay") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Updater_Fix1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki In-App Updater: PackageInstaller.Session, jeda servis sementara & auto-sambung MY_PACKAGE_REPLACED") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

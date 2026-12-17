@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -172,6 +173,11 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         ErrorLogManager.init(app)
         if (!liveStatus.value.isRunning) {
             PulseForegroundService.refreshLocale(app)
+        }
+        viewModelScope.launch {
+            UpdateDownloadService.installFeedback.collect { msg ->
+                emitMessage(msg)
+            }
         }
     }
 
@@ -579,7 +585,14 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     fun getUnknownSourcesSettingsIntent(): Intent = updateManager.createUnknownSourcesSettingsIntent()
 
-    fun installVerifiedApk(apkFile: File) {
+    fun installVerifiedApk(
+        apkFile: File,
+        versionName: String = "",
+        verifiedSizeBytes: Long = apkFile.length()
+    ) {
+        if (downloadState.value is UpdateDownloadState.Installing) {
+            return
+        }
         if (!apkFile.exists()) {
             ErrorLogManager.logDetails(
                 ErrorCategory.UPDATE,
@@ -596,10 +609,39 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             runCatching { app.startActivity(updateManager.createUnknownSourcesSettingsIntent()) }
             return
         }
-        val ok = updateManager.launchApkInstaller(apkFile)
-        if (!ok) {
-            emitMessage(locString(R.string.msg_open_installer_failed))
+
+        val resolvedVersion = versionName.ifBlank { BuildConfig.VERSION_NAME }
+        val resolvedSize = if (verifiedSizeBytes > 0L) verifiedSizeBytes else apkFile.length()
+
+        viewModelScope.launch {
+            UpdateDownloadService.markInstalling(apkFile, resolvedVersion, resolvedSize)
+            emitMessage(locString(R.string.msg_install_preparing))
+
+            // Pause engine cleanly (preserving isServiceEnabled) so OS doesn't hang killing the live service
+            val wasRunning = liveStatus.value.isRunning
+            if (wasRunning) {
+                PulseForegroundService.pauseForUpdate(app)
+                delay(350L)
+            }
+
+            val sessionResult = updateManager.installApkViaSession(apkFile, resolvedVersion)
+            if (sessionResult.isFailure) {
+                // Fallback to legacy ACTION_VIEW only if PackageInstaller.Session fails on a specific ROM
+                val fallbackOk = updateManager.launchApkInstaller(apkFile)
+                UpdateDownloadService.restoreReadyToInstall(apkFile, resolvedVersion, resolvedSize)
+                if (!fallbackOk) {
+                    emitMessage(locString(R.string.msg_open_installer_failed))
+                    if (wasRunning) {
+                        runCatching { PulseForegroundService.start(app) }
+                    }
+                }
+            }
         }
+    }
+
+    fun reopenInstallerFromStuckState(apkFile: File, versionName: String, verifiedSizeBytes: Long) {
+        UpdateDownloadService.restoreReadyToInstall(apkFile, versionName, verifiedSizeBytes)
+        installVerifiedApk(apkFile, versionName, verifiedSizeBytes)
     }
 
     fun clearDownloadState() {

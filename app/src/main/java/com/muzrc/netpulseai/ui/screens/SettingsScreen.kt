@@ -467,13 +467,52 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
-                                onClick = { viewModel.installVerifiedApk(dl.apkFile) },
+                                onClick = {
+                                    viewModel.installVerifiedApk(
+                                        apkFile = dl.apkFile,
+                                        versionName = dl.versionName,
+                                        verifiedSizeBytes = dl.verifiedSizeBytes
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(stringResource(R.string.btn_install_update_now))
+                            }
+                        }
+
+                        is UpdateDownloadState.Installing -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.update_installing_fmt, dl.versionName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.update_installing_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.reopenInstallerFromStuckState(
+                                        apkFile = dl.apkFile,
+                                        versionName = dl.versionName,
+                                        verifiedSizeBytes = dl.verifiedSizeBytes
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(stringResource(R.string.btn_retry_installer))
                             }
                         }
 

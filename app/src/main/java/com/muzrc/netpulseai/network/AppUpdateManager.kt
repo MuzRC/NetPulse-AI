@@ -1,19 +1,24 @@
 package com.muzrc.netpulseai.network
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
+import com.muzrc.netpulseai.service.InstallResultReceiver
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -44,6 +49,8 @@ sealed class UpdateCheckResult {
  * - Cleans old cached APK files before starting a fresh download
  * - Forces 'Accept-Encoding: identity' across GitHub Releases redirects
  * - Verifies exact byte size AND SHA-256 hash before permitting installation
+ * - Installs via Android PackageInstaller.Session API (streams APK into system staging
+ *   so Android no longer relies on this app's FileProvider when replacing the live process)
  */
 class AppUpdateManager(private val context: Context) {
 
@@ -52,6 +59,7 @@ class AppUpdateManager(private val context: Context) {
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val BUFFER_SIZE = 16 * 1024
+        private const val INSTALL_REQUEST_CODE = 4001
     }
 
     private fun loc(): Context = LocaleManager.localizedContext(context)
@@ -154,7 +162,6 @@ class AppUpdateManager(private val context: Context) {
                 else -> -1L
             }
 
-            // Early check if server Content-Length mismatches version.json
             if (info.expectedSizeBytes > 0L && serverLength > 0L && serverLength != info.expectedSizeBytes) {
                 val msg = locCtx.getString(
                     R.string.update_err_size_mismatch_server,
@@ -169,7 +176,6 @@ class AppUpdateManager(private val context: Context) {
             var downloaded = 0L
             var lastReportedPct = -1
 
-            // Write fresh (append = false) so file size never doubles
             conn.inputStream.use { input ->
                 FileOutputStream(partFile, false).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
@@ -180,7 +186,6 @@ class AppUpdateManager(private val context: Context) {
                         digest.update(buffer, 0, read)
                         downloaded += read
 
-                        // Abort immediately if stream exceeds official size
                         if (info.expectedSizeBytes > 0L && downloaded > info.expectedSizeBytes) {
                             throw IllegalStateException(
                                 locCtx.getString(R.string.update_err_size_exceeded, info.expectedSizeBytes)
@@ -208,7 +213,6 @@ class AppUpdateManager(private val context: Context) {
                 return@withContext Result.failure(IllegalStateException(msg))
             }
 
-            // 2. Strict actual file size verification against official GitHub Release size
             if (info.expectedSizeBytes > 0L && actualFileSize != info.expectedSizeBytes) {
                 partFile.delete()
                 val msg = locCtx.getString(
@@ -220,7 +224,6 @@ class AppUpdateManager(private val context: Context) {
                 return@withContext Result.failure(IllegalStateException(msg))
             }
 
-            // 3. Strict SHA-256 hash verification
             val computedSha256 = digest.digest().joinToString("") { "%02x".format(it) }
             if (info.expectedSha256.isNotBlank() && !computedSha256.equals(info.expectedSha256, ignoreCase = true)) {
                 partFile.delete()
@@ -234,7 +237,6 @@ class AppUpdateManager(private val context: Context) {
                 return@withContext Result.failure(IllegalStateException(msg))
             }
 
-            // 4. Rename .part file to official .apk
             if (!partFile.renameTo(finalFile)) {
                 partFile.copyTo(finalFile, overwrite = true)
                 partFile.delete()
@@ -254,6 +256,94 @@ class AppUpdateManager(private val context: Context) {
             Result.failure(e)
         } finally {
             conn?.disconnect()
+        }
+    }
+
+    /**
+     * Stages and commits APK via Android's official PackageInstaller.Session API.
+     * Prevents the "Installing..." hang caused by FileProvider streams getting severed
+     * while the OS terminates the running app process during self-upgrade.
+     */
+    suspend fun installApkViaSession(apkFile: File, versionName: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val locCtx = loc()
+        val packageInstaller = context.packageManager.packageInstaller
+        var session: PackageInstaller.Session? = null
+        var sessionId = -1
+
+        try {
+            // Abandon any leftover stale sessions owned by this app
+            abandonStaleSessions(packageInstaller)
+
+            val apkSize = apkFile.length()
+            val params = PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            ).apply {
+                setSize(apkSize)
+                setAppPackageName(context.packageName)
+            }
+
+            sessionId = packageInstaller.createSession(params)
+            session = packageInstaller.openSession(sessionId)
+
+            FileInputStream(apkFile).use { input ->
+                session.openWrite("base.apk", 0L, apkSize).use { out ->
+                    val buf = ByteArray(BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read == -1) break
+                        out.write(buf, 0, read)
+                    }
+                    session.fsync(out)
+                }
+            }
+
+            val callbackIntent = Intent(context, InstallResultReceiver::class.java).apply {
+                action = InstallResultReceiver.ACTION_INSTALL_STATUS
+                putExtra(InstallResultReceiver.EXTRA_APK_PATH, apkFile.absolutePath)
+                putExtra(InstallResultReceiver.EXTRA_VERSION_NAME, versionName)
+                putExtra(InstallResultReceiver.EXTRA_APK_SIZE, apkSize)
+            }
+
+            // Explicit intent + FLAG_MUTABLE (API 31+) is required so system PackageInstaller
+            // can attach EXTRA_STATUS and EXTRA_INTENT to the callback broadcast.
+            val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                INSTALL_REQUEST_CODE,
+                callbackIntent,
+                piFlags
+            )
+
+            session.commit(pendingIntent.intentSender)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            runCatching { session?.abandon() }
+            if (sessionId >= 0) {
+                runCatching { packageInstaller.abandonSession(sessionId) }
+            }
+            val msg = e.localizedMessage ?: locCtx.getString(R.string.msg_install_session_err)
+            ErrorLogManager.log(
+                ErrorCategory.UPDATE,
+                "AppUpdateManager.installApkViaSession",
+                msg,
+                e
+            )
+            Result.failure(e)
+        } finally {
+            runCatching { session?.close() }
+        }
+    }
+
+    private fun abandonStaleSessions(packageInstaller: PackageInstaller) {
+        runCatching {
+            packageInstaller.mySessions.forEach { info ->
+                runCatching { packageInstaller.abandonSession(info.sessionId) }
+            }
         }
     }
 

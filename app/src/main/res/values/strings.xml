@@ -431,4 +431,14 @@
     <string name="decision_thermal_cooldown">Cooling down (%1$.1f°C). Pinging resumes at %2$.1f°C to protect battery.</string>
     <string name="decision_ai_sleep_idle">Screen off with idle traffic. AI Sleep active to save battery.</string>
     <string name="err_daily_trainer_failed">Failed to run daily model update</string>
+    <!-- Updater Session Installer Strings -->
+    <string name="update_installing_fmt">Preparing &amp; installing v%1$s…</string>
+    <string name="update_installing_hint">Engine paused safely. Tap Update on the system prompt when shown.</string>
+    <string name="btn_retry_installer">Re-open Installer</string>
+    <string name="msg_install_preparing">Preparing safe APK installer session…</string>
+    <string name="msg_install_cancelled">Update installation was cancelled.</string>
+    <string name="msg_install_failed_fmt">Installation failed: %1$s</string>
+    <string name="msg_install_session_err">Failed to commit APK installer session</string>
+    <string name="msg_install_confirm_err">Failed to open system install confirmation</string>
+    <string name="notif_dl_ready_open_text">Verified (%1$s • SHA-256 valid). Tap to open Settings and install.</string>
 </resources>

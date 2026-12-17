@@ -431,4 +431,14 @@
     <string name="decision_thermal_cooldown">Menyejukkan peranti (%1$.1f°C). Ping disambung pada %2$.1f°C untuk lindungi bateri.</string>
     <string name="decision_ai_sleep_idle">Skrin padam tanpa trafik aktif. Mod Tidur AI diaktifkan untuk jimat bateri.</string>
     <string name="err_daily_trainer_failed">Gagal menjalankan kemaskini model harian</string>
+    <!-- Teks Pemasang Sesi Kemaskini -->
+    <string name="update_installing_fmt">Menyediakan &amp; memasang v%1$s…</string>
+    <string name="update_installing_hint">Enjin dijeda sementara. Tekan Kemaskini pada tetingkap sistem apabila muncul.</string>
+    <string name="btn_retry_installer">Buka Semula Pemasang</string>
+    <string name="msg_install_preparing">Menyediakan sesi pemasangan APK yang selamat…</string>
+    <string name="msg_install_cancelled">Pemasangan kemaskini telah dibatalkan.</string>
+    <string name="msg_install_failed_fmt">Pemasangan gagal: %1$s</string>
+    <string name="msg_install_session_err">Gagal menghantar sesi pemasangan APK</string>
+    <string name="msg_install_confirm_err">Gagal membuka pengesahan pemasangan sistem</string>
+    <string name="notif_dl_ready_open_text">Disahkan (%1$s • SHA-256 sah). Ketik untuk buka Tetapan dan pasang.</string>
 </resources>

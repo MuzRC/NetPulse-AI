@@ -2,6 +2,7 @@ package com.muzrc.netpulseai
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -49,6 +50,7 @@ import com.muzrc.netpulseai.ui.screens.SettingsScreen
 import com.muzrc.netpulseai.ui.theme.NetPulseAiTheme
 import com.muzrc.netpulseai.util.AppLanguage
 import com.muzrc.netpulseai.util.LocaleManager
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private data class NavTab(
     val label: String,
@@ -58,6 +60,7 @@ private data class NavTab(
 class MainActivity : ComponentActivity() {
 
     private var appliedLanguage: AppLanguage = AppLanguage.ENGLISH
+    private val pendingTabFlow = MutableStateFlow<Int?>(null)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -72,11 +75,13 @@ class MainActivity : ComponentActivity() {
         LocaleManager.init(this)
         appliedLanguage = LocaleManager.getSavedLanguage(this)
         requestNotificationPermissionIfNeeded()
+        handleNavigationIntent(intent)
 
         setContent {
             val vm: NetPulseViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
             val activeLanguage by LocaleManager.languageFlow.collectAsStateWithLifecycle()
+            val requestedTab by pendingTabFlow.collectAsStateWithLifecycle()
 
             LaunchedEffect(activeLanguage) {
                 if (activeLanguage != appliedLanguage) {
@@ -87,11 +92,26 @@ class MainActivity : ComponentActivity() {
             NetPulseAiTheme(themeMode = settings.themeMode) {
                 NetPulseMainScaffold(
                     viewModel = vm,
+                    requestedTab = requestedTab,
+                    onConsumeRequestedTab = { pendingTabFlow.value = null },
                     onRequestBatteryOptimization = { intent ->
                         runCatching { startActivity(intent) }
                     }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNavigationIntent(intent)
+    }
+
+    private fun handleNavigationIntent(intent: Intent?) {
+        val tabIndex = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
+        if (tabIndex in 0..3) {
+            pendingTabFlow.value = tabIndex
         }
     }
 
@@ -106,13 +126,20 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+        const val TAB_SETTINGS = 3
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NetPulseMainScaffold(
     viewModel: NetPulseViewModel,
-    onRequestBatteryOptimization: (android.content.Intent) -> Unit
+    requestedTab: Int?,
+    onConsumeRequestedTab: () -> Unit,
+    onRequestBatteryOptimization: (Intent) -> Unit
 ) {
     val homeLabel = stringResource(R.string.nav_home)
     val aiPatternsLabel = stringResource(R.string.nav_ai_patterns)
@@ -130,6 +157,13 @@ private fun NetPulseMainScaffold(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null && requestedTab in tabs.indices) {
+            selectedTab = requestedTab
+            onConsumeRequestedTab()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.uiMessages.collect { message ->

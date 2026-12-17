@@ -155,6 +155,11 @@ class PulseForegroundService : Service() {
                 stopEngineAndSelf()
                 return START_NOT_STICKY
             }
+            ACTION_PAUSE_FOR_UPDATE -> {
+                // Stop foreground engine cleanly for APK upgrade without flipping isServiceEnabled
+                stopEngineAndSelf()
+                return START_NOT_STICKY
+            }
             ACTION_PING_NOW -> {
                 wakeChannel.trySend(Unit)
             }
@@ -658,6 +663,7 @@ class PulseForegroundService : Service() {
         const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"
         const val ACTION_PING_NOW = "com.muzrc.netpulseai.ACTION_PING_NOW"
         const val ACTION_REFRESH_LOCALE = "com.muzrc.netpulseai.ACTION_REFRESH_LOCALE"
+        const val ACTION_PAUSE_FOR_UPDATE = "com.muzrc.netpulseai.ACTION_PAUSE_FOR_UPDATE"
 
         private val _liveStatus = MutableStateFlow(PulseLiveStatus())
         val liveStatus: StateFlow<PulseLiveStatus> = _liveStatus.asStateFlow()
@@ -674,6 +680,15 @@ class PulseForegroundService : Service() {
                 action = ACTION_STOP
             }
             runCatching { context.startService(intent) }
+        }
+
+        fun pauseForUpdate(context: Context) {
+            if (_liveStatus.value.isRunning) {
+                val intent = Intent(context, PulseForegroundService::class.java).apply {
+                    action = ACTION_PAUSE_FOR_UPDATE
+                }
+                runCatching { context.startService(intent) }
+            }
         }
 
         fun triggerImmediateCycle(context: Context) {
