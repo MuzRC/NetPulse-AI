@@ -1,12 +1,12 @@
 {
-  "versionCode": 24,
-  "versionName": "1.0.24",
-  "latestVersion": "1.0.24",
-  "fileName": "NetPulse-AI-v1.0.24-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.24/NetPulse-AI-v1.0.24-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.24/NetPulse-AI-v1.0.24-signed.apk",
-  "size": 1737015,
-  "sha256": "0e5d805e710f13b51791b1cc4510f92ffe48bead6b3c9d247db5d6ad99946b87",
-  "releaseNotes": "- Baiki logik enjin AI: hysteresis haba, maxTempC sebenar, EMA berkadar masa & daily decay\n- chore: kemaskini version.json ke v1.0.22 (build 22) [skip ci]",
+  "versionCode": 26,
+  "versionName": "1.0.26",
+  "latestVersion": "1.0.26",
+  "fileName": "NetPulse-AI-v1.0.26-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.26/NetPulse-AI-v1.0.26-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.26/NetPulse-AI-v1.0.26-signed.apk",
+  "size": 1741111,
+  "sha256": "dc2909c5bb2334b477212e2fb69109e9bfa36e720ab497f8fdb11ceb561f827f",
+  "releaseNotes": "- Baiki In-App Updater: PackageInstaller.Session, jeda servis sementara & auto-sambung MY_PACKAGE_REPLACED\n- chore: kemaskini version.json ke v1.0.24 (build 24) [skip ci]",
   "updatedAt": "2026-12-17"
 }
