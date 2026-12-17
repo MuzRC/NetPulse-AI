@@ -169,7 +169,7 @@
     <string name="report_7d_insight_eff_h">Kecekapan Tenaga &amp; Data</string>
     <string name="report_7d_insight_eff_d">Enjin berada dalam mod jimat (AI Sleep/Doze) sebanyak %1$d%% masa, dengan penggunaan data ping cuma %2$.1f KB seminggu.</string>
     <string name="report_7d_insight_issue_h">Rekod Gangguan Talian</string>
-    <string name="report_7d_rec_high_fail">Kadar timeout melebihi 5%. Disyorkan jalankan 'Uji Semua DNS' dalam Tetapan pada waktu malam untuk pilih laluan terpantas.</string>
+    <string name="report_7d_rec_high_fail">Kadar timeout melebihi 5%. Disyorkan jalankan \'Uji Semua DNS\' dalam Tetapan pada waktu malam untuk pilih laluan terpantas.</string>
     <string name="report_7d_rec_optimal">Tetapan suhu (%1$.1f°C) dan DNS semasa berada pada tahap optimum untuk kitaran mingguan anda.</string>
     <string name="report_7d_progress">Lengkap 7 Hari • Kitaran Mingguan</string>
     <string name="report_7d_headline">Analisis Mingguan Penuh (7 Hari)</string>
@@ -186,7 +186,7 @@
     <string name="report_30d_insight_protect_d">%1$d sambungan beku berjaya dipulihkan dan %2$d kali pelindung haba menyelamatkan telefon daripada melebihi %3$.1f°C.</string>
     <string name="report_30d_progress">Profil Matang 30 Hari • %1$d hari direkodkan</string>
     <string name="report_30d_headline">Profil Matang Sebulan (30 Hari)</string>
-    <string name="report_30d_action">Model AI tempatan sudah matang sepenuhnya. Anda boleh tekan 'Salin Log' atau 'Kongsi .json' di tab Utama untuk analisis mendalam bersama Gemini.</string>
+    <string name="report_30d_action">Model AI tempatan sudah matang sepenuhnya. Anda boleh tekan \'Salin Log\' atau \'Kongsi .json\' di tab Utama untuk analisis mendalam bersama Gemini.</string>
 
     <!-- Pengurus & Servis Kemaskini -->
     <string name="update_err_http">Gagal semak kemaskini (HTTP %1$d).</string>
@@ -265,7 +265,7 @@
     <string name="msg_service_error">Ralat servis</string>
     <string name="msg_apk_not_found_log">Fail APK yang disahkan tidak ditemui dalam cache</string>
     <string name="msg_apk_not_found">Fail APK tidak ditemui dalam cache. Sila muat turun semula.</string>
-    <string name="msg_allow_unknown_sources">Sila benarkan 'Pasang apl tidak diketahui' untuk NetPulse AI terlebih dahulu.</string>
+    <string name="msg_allow_unknown_sources">Sila benarkan \'Pasang apl tidak diketahui\' untuk NetPulse AI terlebih dahulu.</string>
     <string name="msg_open_installer_failed">Gagal membuka pemasang APK sistem.</string>
     <string name="msg_language_updated">Bahasa dikemaskini.</string>
 

@@ -169,7 +169,7 @@
     <string name="report_7d_insight_eff_h">Power &amp; Data Efficiency</string>
     <string name="report_7d_insight_eff_d">Engine spent %1$d%% of time in power-saving mode (AI Sleep/Doze), using only %2$.1f KB of ping data per week.</string>
     <string name="report_7d_insight_issue_h">Connection Disruption Log</string>
-    <string name="report_7d_rec_high_fail">Timeout rate exceeds 5%. Run 'Test All DNS' in Settings during evening hours to pick the fastest route.</string>
+    <string name="report_7d_rec_high_fail">Timeout rate exceeds 5%. Run \'Test All DNS\' in Settings during evening hours to pick the fastest route.</string>
     <string name="report_7d_rec_optimal">Current thermal limit (%1$.1f°C) and DNS settings are optimal for your weekly cycle.</string>
     <string name="report_7d_progress">7 Days Complete • Weekly Cycle</string>
     <string name="report_7d_headline">Full Weekly Analysis (7 Days)</string>
@@ -186,7 +186,7 @@
     <string name="report_30d_insight_protect_d">%1$d stalled connections recovered and thermal guard protected your phone %2$d times from exceeding %3$.1f°C.</string>
     <string name="report_30d_progress">Mature 30-Day Profile • %1$d days recorded</string>
     <string name="report_30d_headline">Mature Monthly Profile (30 Days)</string>
-    <string name="report_30d_action">On-device AI model is fully mature. Tap 'Copy Log' or 'Share .json' in the Home tab for deep tuning with Gemini.</string>
+    <string name="report_30d_action">On-device AI model is fully mature. Tap \'Copy Log\' or \'Share .json\' in the Home tab for deep tuning with Gemini.</string>
 
     <!-- App Update Manager & Service -->
     <string name="update_err_http">Failed to check updates (HTTP %1$d).</string>
@@ -265,13 +265,13 @@
     <string name="msg_service_error">Service error</string>
     <string name="msg_apk_not_found_log">Verified APK file not found in cache</string>
     <string name="msg_apk_not_found">APK file not found in cache. Please download again.</string>
-    <string name="msg_allow_unknown_sources">Please allow 'Install unknown apps' for NetPulse AI first.</string>
+    <string name="msg_allow_unknown_sources">Please allow \'Install unknown apps\' for NetPulse AI first.</string>
     <string name="msg_open_installer_failed">Failed to open system APK installer.</string>
     <string name="msg_language_updated">Language updated.</string>
 
     <!-- Dashboard Screen -->
     <string name="perm_banner_title">Complete Background Permissions</string>
-    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren't killed by the system.</string>
+    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren\'t killed by the system.</string>
     <string name="perm_notif_missing">Notifications not allowed yet</string>
     <string name="perm_battery_restricted">Battery optimization still restricts app</string>
     <string name="btn_allow">Allow</string>
@@ -308,7 +308,7 @@
 
     <!-- Data Traffic Screen -->
     <string name="traffic_title">Data Usage &amp; Traffic Sensor</string>
-    <string name="traffic_subtitle">Transparent comparison between total device traffic observed by AI and NetPulse AI's own ping data.</string>
+    <string name="traffic_subtitle">Transparent comparison between total device traffic observed by AI and NetPulse AI\'s own ping data.</string>
     <string name="range_today">Today</string>
     <string name="range_7d">7 Days</string>
     <string name="range_30d">30 Days</string>
@@ -355,14 +355,14 @@
     <string name="settings_theme_title">Display Theme</string>
     <string name="settings_perm_title">Background &amp; System Permissions</string>
     <string name="settings_perm_all_ok">All essential permissions are granted.</string>
-    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn't stopped by the system.</string>
+    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn\'t stopped by the system.</string>
     <string name="perm_notif_title">Status &amp; Update Notifications</string>
     <string name="perm_notif_granted_sub">Allowed — engine status &amp; download progress are shown.</string>
     <string name="perm_notif_denied_sub">Not allowed — required for background service &amp; APK alerts.</string>
     <string name="btn_settings">Settings</string>
     <string name="perm_battery_title">Ignore Battery Optimization</string>
     <string name="perm_battery_granted_sub">Unrestricted — engine stays stable when screen is off.</string>
-    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn't kill the service.</string>
+    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn\'t kill the service.</string>
     <string name="btn_check">Check</string>
     <string name="perm_install_title">Install APK Updates</string>
     <string name="perm_install_granted_sub">Allowed — GitHub updates can be installed directly.</string>
