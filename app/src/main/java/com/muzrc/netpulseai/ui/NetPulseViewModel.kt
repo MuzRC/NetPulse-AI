@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -18,6 +19,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.NetPulseApp
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ai.AdaptiveAiEngine
 import com.muzrc.netpulseai.ai.LearningMilestone
 import com.muzrc.netpulseai.ai.LearningReportOutput
@@ -41,6 +43,8 @@ import com.muzrc.netpulseai.service.PulseForegroundService
 import com.muzrc.netpulseai.service.PulseLiveStatus
 import com.muzrc.netpulseai.service.UpdateDownloadService
 import com.muzrc.netpulseai.service.UpdateDownloadState
+import com.muzrc.netpulseai.util.AppLanguage
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,8 +86,8 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     private val dao = app.database.appDao()
     private val prefsRepo = app.preferencesRepository
     private val updateManager = app.updateManager
-    private val aiEngine = AdaptiveAiEngine()
-    private val pinger = LightweightPinger()
+    private val aiEngine = AdaptiveAiEngine(app)
+    private val pinger = LightweightPinger(app)
 
     val settings: StateFlow<NetPulseSettings> = prefsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetPulseSettings())
@@ -116,7 +120,8 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         allPatterns,
         snapshots,
         recentLogs,
-        trafficHistory
+        trafficHistory,
+        LocaleManager.languageFlow
     ) { values ->
         val milestone = values[0] as LearningMilestone
         val cfg = values[1] as NetPulseSettings
@@ -163,24 +168,35 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     val uiMessages: SharedFlow<String> = _uiMessages.asSharedFlow()
 
     init {
+        LocaleManager.init(app)
         ErrorLogManager.init(app)
+        if (!liveStatus.value.isRunning) {
+            PulseForegroundService.refreshLocale(app)
+        }
     }
 
-    // --- Pengurusan Daftar Error Log ---
+    private fun loc(): Context = LocaleManager.localizedContext(app)
+
+    private fun locString(@StringRes resId: Int, vararg args: Any): String {
+        val ctx = loc()
+        return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }
+
+    // --- Error Log Management ---
 
     fun copyErrorLogsToClipboard() {
-        val text = ErrorLogManager.formatAllForShare()
+        val text = ErrorLogManager.formatAllForShare(app)
         val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("NetPulse AI Error Logs", text))
-        emitMessage("Daftar error log telah disalin ke papan keratan.")
+        emitMessage(locString(R.string.msg_error_logs_copied))
     }
 
     fun clearErrorLogs() {
         ErrorLogManager.clearLogs()
-        emitMessage("Semua rekod error log telah dipadam.")
+        emitMessage(locString(R.string.msg_error_logs_cleared))
     }
 
-    // --- Semakan & Pintasan Kebenaran Sistem ---
+    // --- System Permission Checks & Shortcuts ---
 
     fun refreshPermissions() {
         _permissionState.value = readPermissionHealthState()
@@ -223,7 +239,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    // --- Kawalan Enjin Ping ---
+    // --- Ping Engine Control ---
 
     fun toggleEngine() {
         if (liveStatus.value.isRunning) {
@@ -236,55 +252,70 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     fun startEngine() {
         runCatching {
             PulseForegroundService.start(app)
-            emitMessage("Enjin NetPulse AI diaktifkan.")
+            emitMessage(locString(R.string.msg_engine_started))
         }.onFailure { err ->
             ErrorLogManager.log(
                 ErrorCategory.SERVICE,
                 "NetPulseViewModel.startEngine",
-                err.localizedMessage ?: "Gagal memulakan servis latar belakang",
+                err.localizedMessage ?: locString(R.string.msg_engine_start_failed_log),
                 err
             )
-            emitMessage("Gagal memulakan enjin: ${err.localizedMessage ?: "Semak kebenaran sistem"}")
+            emitMessage(
+                locString(
+                    R.string.msg_engine_start_failed,
+                    err.localizedMessage ?: locString(R.string.msg_check_system_permissions)
+                )
+            )
         }
     }
 
     fun stopEngine() {
         PulseForegroundService.stop(app)
         viewModelScope.launch { prefsRepo.setServiceEnabled(false) }
-        emitMessage("Enjin NetPulse AI dihentikan.")
+        emitMessage(locString(R.string.msg_engine_stopped))
     }
 
     fun pingNow() {
         if (liveStatus.value.isRunning) {
             PulseForegroundService.triggerImmediateCycle(app)
-            emitMessage("Menghantar ping ujian segera...")
+            emitMessage(locString(R.string.msg_ping_sending))
         } else {
             viewModelScope.launch {
                 val cfg = settings.value
                 val ips = DnsPresets.resolveTargetIps(cfg.selectedDnsId, cfg.customDnsIp)
                 val res = pinger.pingWithFailover(ips, cfg.pingProtocol)
                 if (res.success) {
-                    emitMessage("Ujian ping ke ${res.targetIp}: ${res.latencyMs} ms")
+                    emitMessage(locString(R.string.msg_ping_result, res.targetIp, res.latencyMs))
                 } else {
+                    val timeoutText = res.errorMessage ?: locString(R.string.dns_timeout)
                     ErrorLogManager.logDetails(
                         ErrorCategory.NETWORK,
                         "NetPulseViewModel.pingNow",
-                        "Ping manual gagal ke ${res.targetIp}",
-                        res.errorMessage ?: "Timeout"
+                        locString(R.string.msg_ping_manual_failed_log, res.targetIp),
+                        timeoutText
                     )
-                    emitMessage("Ping gagal (${res.errorMessage ?: "Timeout"})")
+                    emitMessage(locString(R.string.msg_ping_failed, timeoutText))
                 }
             }
         }
     }
 
-    // --- Tab Corak AI ---
+    // --- AI Patterns Tab ---
 
     fun selectMilestone(milestone: LearningMilestone) {
         _selectedMilestone.value = milestone
     }
 
-    // --- Tetapan Pengguna ---
+    // --- User Settings ---
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            prefsRepo.setAppLanguage(language)
+            app.refreshNotificationChannels()
+            PulseForegroundService.refreshLocale(app)
+            emitMessage(locString(R.string.msg_language_updated))
+        }
+    }
 
     fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch { prefsRepo.setThemeMode(mode) }
@@ -305,20 +336,21 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.setSelectedDns(dnsId)
             PulseForegroundService.triggerImmediateCycle(app)
-            emitMessage("DNS dikemaskini: ${DnsPresets.displayNameFor(dnsId, settings.value.customDnsIp)}")
+            val display = DnsPresets.displayNameFor(app, dnsId, settings.value.customDnsIp)
+            emitMessage(locString(R.string.msg_dns_updated, display))
         }
     }
 
     fun saveCustomDnsIp(rawIp: String): Boolean {
         val trimmed = rawIp.trim()
         if (!DnsPresets.isValidIpv4(trimmed)) {
-            emitMessage("Format IPv4 tidak sah (contoh: 1.1.1.1 atau 192.168.8.1).")
+            emitMessage(locString(R.string.msg_invalid_ipv4))
             return false
         }
         viewModelScope.launch {
             prefsRepo.setCustomDnsIp(trimmed)
             PulseForegroundService.triggerImmediateCycle(app)
-            emitMessage("Custom DNS disimpan: $trimmed")
+            emitMessage(locString(R.string.msg_custom_dns_saved, trimmed))
         }
         return true
     }
@@ -351,37 +383,42 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                 _benchmarkResults.value = results
                 val fastest = results.firstOrNull { it.reachable }
                 if (fastest != null) {
-                    emitMessage("DNS terpantas sekarang: ${fastest.preset.name} (${fastest.latencyMs} ms)")
+                    emitMessage(locString(R.string.msg_dns_fastest, fastest.preset.name, fastest.latencyMs))
                 } else {
                     ErrorLogManager.logDetails(
                         ErrorCategory.NETWORK,
                         "NetPulseViewModel.runDnsBenchmark",
-                        "Semua 15 pelayan DNS gagal dicapai semasa ujian benchmark"
+                        locString(R.string.msg_dns_all_unreachable_log)
                     )
-                    emitMessage("Tiada pelayan DNS dapat dicapai. Semak sambungan internet.")
+                    emitMessage(locString(R.string.msg_dns_all_unreachable))
                 }
             } catch (e: Exception) {
                 ErrorLogManager.log(
                     ErrorCategory.NETWORK,
                     "NetPulseViewModel.runDnsBenchmark",
-                    e.localizedMessage ?: "Ralat semasa menguji semua DNS",
+                    e.localizedMessage ?: locString(R.string.msg_dns_benchmark_err_log),
                     e
                 )
-                emitMessage("Ralat ujian DNS: ${e.localizedMessage ?: "Sila cuba lagi"}")
+                emitMessage(
+                    locString(
+                        R.string.msg_dns_benchmark_err,
+                        e.localizedMessage ?: locString(R.string.msg_please_try_again)
+                    )
+                )
             } finally {
                 _isBenchmarking.value = false
             }
         }
     }
 
-    // --- Export & Import Laporan AI (Gelung Penalaan Dua Hala Gemini) ---
+    // --- Export & Import AI Report (Two-Way Gemini Tuning Loop) ---
 
     fun copyDiagnosticReportToClipboard() {
         viewModelScope.launch {
             val json = generateDiagnosticJson()
             val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("NetPulse AI Report", json))
-            emitMessage("Laporan AI (.json) disalin ke papan keratan! Tampal terus ke Gemini.")
+            emitMessage(locString(R.string.msg_report_copied))
         }
     }
 
@@ -399,22 +436,29 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                     putExtra(Intent.EXTRA_SUBJECT, "NetPulse AI Diagnostic Report v${BuildConfig.VERSION_NAME}")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                onShareIntentReady(Intent.createChooser(shareIntent, "Kongsi Laporan NetPulse AI"))
+                onShareIntentReady(
+                    Intent.createChooser(shareIntent, locString(R.string.chooser_share_report))
+                )
             }.onFailure { err ->
                 ErrorLogManager.log(
                     ErrorCategory.JSON,
                     "NetPulseViewModel.shareDiagnosticReportFile",
-                    err.localizedMessage ?: "Gagal berkongsi fail laporan JSON",
+                    err.localizedMessage ?: locString(R.string.msg_share_report_err_log),
                     err
                 )
-                emitMessage("Gagal kongsi fail .json: ${err.localizedMessage ?: "Ralat storan"}")
+                emitMessage(
+                    locString(
+                        R.string.msg_share_report_err,
+                        err.localizedMessage ?: locString(R.string.msg_storage_error)
+                    )
+                )
             }
         }
     }
 
     fun importTunedProfileJson(rawJson: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
-            val parsed = DiagnosticJsonHelper.parseImportedProfile(rawJson)
+            val parsed = DiagnosticJsonHelper.parseImportedProfile(rawJson, app)
             parsed.fold(
                 onSuccess = { profile ->
                     prefsRepo.applyImportedProfile(profile)
@@ -438,18 +482,23 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                     PulseForegroundService.triggerImmediateCycle(app)
-                    val label = profile.profileName ?: "Profil Tersuai AI"
-                    emitMessage("Berjaya import profil: $label")
+                    val label = profile.profileName ?: locString(R.string.default_custom_ai_profile)
+                    emitMessage(locString(R.string.msg_import_success, label))
                     onSuccess()
                 },
                 onFailure = { err ->
                     ErrorLogManager.log(
                         ErrorCategory.JSON,
                         "NetPulseViewModel.importTunedProfileJson",
-                        err.localizedMessage ?: "Format profil JSON tidak sah",
+                        err.localizedMessage ?: locString(R.string.msg_import_failed_log),
                         err
                     )
-                    emitMessage("Gagal import JSON: ${err.localizedMessage ?: "Format tidak sah"}")
+                    emitMessage(
+                        locString(
+                            R.string.msg_import_failed,
+                            err.localizedMessage ?: locString(R.string.msg_invalid_format)
+                        )
+                    )
                 }
             )
         }
@@ -463,7 +512,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                 dao.clearSnapshots()
                 prefsRepo.resetLearningStartTime()
             }
-            emitMessage("Memori pembelajaran AI telah diset semula.")
+            emitMessage(locString(R.string.msg_ai_memory_reset))
         }
     }
 
@@ -484,7 +533,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    // --- Kemaskini Aplikasi Manual & Pemasangan APK ---
+    // --- Manual App Update & APK Installer ---
 
     fun checkForAppUpdate() {
         viewModelScope.launch {
@@ -492,11 +541,11 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             when (val res = updateManager.checkForUpdate()) {
                 is UpdateCheckResult.Available -> {
                     _updateCheckState.value = UpdateCheckUiState.UpdateAvailable(res.info)
-                    emitMessage("Versi baharu v${res.info.versionName} tersedia!")
+                    emitMessage(locString(R.string.msg_update_available, res.info.versionName))
                 }
                 is UpdateCheckResult.UpToDate -> {
                     _updateCheckState.value = UpdateCheckUiState.UpToDate(res.currentVersion, res.currentCode)
-                    emitMessage("Aplikasi sudah versi terkini (v${res.currentVersion}).")
+                    emitMessage(locString(R.string.msg_update_up_to_date, res.currentVersion))
                 }
                 is UpdateCheckResult.Error -> {
                     _updateCheckState.value = UpdateCheckUiState.Error(res.message)
@@ -509,15 +558,20 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     fun startUpdateDownload(info: UpdateInfo) {
         runCatching {
             UpdateDownloadService.startDownload(app, info)
-            emitMessage("Muat turun latar belakang bermula (kekal jalan walaupun skrin padam).")
+            emitMessage(locString(R.string.msg_update_dl_started))
         }.onFailure { err ->
             ErrorLogManager.log(
                 ErrorCategory.UPDATE,
                 "NetPulseViewModel.startUpdateDownload",
-                err.localizedMessage ?: "Gagal memulakan servis muat turun kemaskini",
+                err.localizedMessage ?: locString(R.string.msg_update_dl_start_err_log),
                 err
             )
-            emitMessage("Gagal mulakan muat turun: ${err.localizedMessage ?: "Ralat servis"}")
+            emitMessage(
+                locString(
+                    R.string.msg_update_dl_start_err,
+                    err.localizedMessage ?: locString(R.string.msg_service_error)
+                )
+            )
         }
     }
 
@@ -530,21 +584,21 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             ErrorLogManager.logDetails(
                 ErrorCategory.UPDATE,
                 "NetPulseViewModel.installVerifiedApk",
-                "Fail APK yang disahkan tidak ditemui dalam cache",
+                locString(R.string.msg_apk_not_found_log),
                 apkFile.absolutePath
             )
-            emitMessage("Fail APK tidak ditemui dalam cache. Sila muat turun semula.")
+            emitMessage(locString(R.string.msg_apk_not_found))
             UpdateDownloadService.resetState()
             return
         }
         if (!updateManager.canRequestPackageInstalls()) {
-            emitMessage("Sila benarkan 'Pasang apl tidak diketahui' untuk NetPulse AI terlebih dahulu.")
+            emitMessage(locString(R.string.msg_allow_unknown_sources))
             runCatching { app.startActivity(updateManager.createUnknownSourcesSettingsIntent()) }
             return
         }
         val ok = updateManager.launchApkInstaller(apkFile)
         if (!ok) {
-            emitMessage("Gagal membuka pemasang APK sistem.")
+            emitMessage(locString(R.string.msg_open_installer_failed))
         }
     }
 
@@ -552,7 +606,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         UpdateDownloadService.resetState()
     }
 
-    // --- Semakan Pengecualian Pengoptimuman Bateri ---
+    // --- Battery Optimization Exemption Check ---
 
     fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager

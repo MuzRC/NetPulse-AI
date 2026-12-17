@@ -33,9 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ui.NetPulseViewModel
 import com.muzrc.netpulseai.ui.components.MetricMiniCard
 import com.muzrc.netpulseai.ui.components.formatBytesReadable
@@ -48,7 +50,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
     val trafficHistory by viewModel.trafficHistory.collectAsStateWithLifecycle()
     val liveStatus by viewModel.liveStatus.collectAsStateWithLifecycle()
 
-    // 0 = Hari Ini, 1 = 7 Hari, 2 = 30 Hari
+    // 0 = Today, 1 = 7 Days, 2 = 30 Days
     var selectedRange by remember { mutableIntStateOf(0) }
 
     val slice = remember(trafficHistory, selectedRange) {
@@ -75,6 +77,12 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
         (appTotal.toDouble() / deviceTotal.toDouble()) * 100.0
     } else 0.0
 
+    val rangeLabels = listOf(
+        stringResource(R.string.range_today),
+        stringResource(R.string.range_7d),
+        stringResource(R.string.range_30d)
+    )
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -83,19 +91,19 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
         item {
             Column {
                 Text(
-                    text = "Penggunaan Data & Sensor Trafik",
+                    text = stringResource(R.string.traffic_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Perbandingan telus data keseluruhan peranti yang dibaca AI berbanding data ping NetPulse AI sendiri.",
+                    text = stringResource(R.string.traffic_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Hari Ini", "7 Hari", "30 Hari").forEachIndexed { idx, label ->
+                    rangeLabels.forEachIndexed { idx, label ->
                         FilterChip(
                             selected = selectedRange == idx,
                             onClick = { selectedRange = idx },
@@ -106,14 +114,14 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Perbandingan Utama: Keseluruhan Peranti vs NetPulse AI
+        // Main Comparison: Total Device vs NetPulse AI Own
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MetricMiniCard(
-                    title = "Keseluruhan Peranti",
+                    title = stringResource(R.string.card_device_total),
                     value = formatBytesReadable(deviceTotal),
                     subtitle = "↓ ${formatBytesReadable(deviceRx)} • ↑ ${formatBytesReadable(deviceTx)}",
                     icon = Icons.Rounded.DataUsage,
@@ -122,9 +130,9 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                 )
 
                 MetricMiniCard(
-                    title = "NetPulse AI Sendiri",
+                    title = stringResource(R.string.card_app_own),
                     value = formatBytesReadable(appTotal),
-                    subtitle = "$pingCount ping dihantar",
+                    subtitle = stringResource(R.string.sub_pings_sent, pingCount),
                     icon = Icons.Rounded.Bolt,
                     accentColor = StatusActiveGreen,
                     modifier = Modifier.weight(1f)
@@ -132,25 +140,25 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Pecahan Rangkaian 4G vs Wi-Fi
+        // 4G Mobile Data vs Wi-Fi Breakdown
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MetricMiniCard(
-                    title = "Data Mudah Alih",
+                    title = stringResource(R.string.card_mobile_data),
                     value = formatBytesReadable(mobileTotal),
-                    subtitle = "Digunakan untuk corak 4G",
+                    subtitle = stringResource(R.string.sub_mobile_pattern),
                     icon = Icons.Rounded.SignalCellularAlt,
                     accentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
 
                 MetricMiniCard(
-                    title = "Data Wi-Fi",
+                    title = stringResource(R.string.card_wifi_data),
                     value = formatBytesReadable(wifiTotal),
-                    subtitle = "Digunakan untuk corak Wi-Fi",
+                    subtitle = stringResource(R.string.sub_wifi_pattern),
                     icon = Icons.Rounded.Wifi,
                     accentColor = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.weight(1f)
@@ -158,7 +166,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Kad Kecekapan Data NetPulse AI
+        // NetPulse AI Ping Efficiency Card
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -171,7 +179,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Nisbah Kuota Ping NetPulse AI",
+                            text = stringResource(R.string.card_quota_ratio),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -193,7 +201,11 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Sesi aktif semasa: ${formatBytesReadable(liveStatus.sessionAppBytes)} (${liveStatus.sessionPingCount} ping). Setiap paket UDP hanya ~90 bait untuk memastikan modem sentiasa sedia tanpa membazir kuota.",
+                        text = stringResource(
+                            R.string.card_quota_desc,
+                            formatBytesReadable(liveStatus.sessionAppBytes),
+                            liveStatus.sessionPingCount
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -201,10 +213,10 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Senarai Rekod Harian
+        // Daily History List
         item {
             Text(
-                text = "Sejarah Harian",
+                text = stringResource(R.string.section_daily_history),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -217,7 +229,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Text(
-                        text = "Belum ada rekod trafik harian. Aktifkan enjin NetPulse AI di tab Utama untuk mula merekod penggunaan data secara automatik.",
+                        text = stringResource(R.string.traffic_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
@@ -242,7 +254,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${day.pingCount} ping",
+                                text = stringResource(R.string.label_ping_count_short, day.pingCount),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -256,7 +268,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                         ) {
                             Column {
                                 Text(
-                                    text = "Peranti Keseluruhan",
+                                    text = stringResource(R.string.label_device_overall),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -269,7 +281,7 @@ fun DataTrafficScreen(viewModel: NetPulseViewModel) {
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "Ping NetPulse AI",
+                                    text = stringResource(R.string.label_netpulse_ping),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

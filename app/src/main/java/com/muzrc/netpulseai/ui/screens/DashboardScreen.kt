@@ -61,13 +61,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ai.NetworkKind
+import com.muzrc.netpulseai.data.DnsPresets
 import com.muzrc.netpulseai.ui.NetPulseViewModel
 import com.muzrc.netpulseai.ui.components.LatencySparkBarChart
 import com.muzrc.netpulseai.ui.components.MetricMiniCard
@@ -94,7 +97,7 @@ fun DashboardScreen(
     var showImportDialog by remember { mutableStateOf(false) }
     var importJsonText by remember { mutableStateOf("") }
 
-    // Kemas kini status kebenaran serta-merta setiap kali pengguna kembali ke skrin app
+    // Refresh permissions whenever user returns to the app screen
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -117,13 +120,23 @@ fun DashboardScreen(
     }
 
     val accent = engineStateAccentColor(status.engineState)
+    val dnsLabel = if (status.isRunning) {
+        status.dnsDisplayName
+    } else {
+        DnsPresets.displayNameFor(context, settings.selectedDnsId, settings.customDnsIp)
+    }
+    val reasonText = if (!status.isRunning && status.lastUpdatedMillis == 0L) {
+        stringResource(R.string.status_press_start)
+    } else {
+        status.decisionReason
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Kad Amaran Kebenaran Penting (hilang automatik sebaik saja Notifikasi & Bateri dibenarkan)
+        // Essential Background Permissions Banner
         if (!permissionState.allEssentialGranted) {
             item {
                 Card(
@@ -148,12 +161,12 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Lengkapkan Kebenaran Latar Belakang",
+                                    text = stringResource(R.string.perm_banner_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Supaya servis AI, notifikasi status dan muat turun kemaskini tidak dimatikan sistem.",
+                                    text = stringResource(R.string.perm_banner_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -173,7 +186,7 @@ fun DashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Notifikasi belum dibenarkan",
+                                    text = stringResource(R.string.perm_notif_missing),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -188,7 +201,7 @@ fun DashboardScreen(
                                         }
                                     }
                                 ) {
-                                    Text("Benar")
+                                    Text(stringResource(R.string.btn_allow))
                                 }
                             }
                         }
@@ -206,7 +219,7 @@ fun DashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Pengoptimuman bateri masih menyekat app",
+                                    text = stringResource(R.string.perm_battery_restricted),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -215,7 +228,7 @@ fun DashboardScreen(
                                         onRequestBatteryOptimization(viewModel.createBatteryOptimizationIntent())
                                     }
                                 ) {
-                                    Text("Benar")
+                                    Text(stringResource(R.string.btn_allow))
                                 }
                             }
                         }
@@ -224,7 +237,7 @@ fun DashboardScreen(
             }
         }
 
-        // Kad Utama Status Enjin & Butang Mula/Henti
+        // Main Engine Status Card & Start/Stop Button
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -246,14 +259,16 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = status.engineState.label,
+                                text = stringResource(status.engineState.labelRes),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = accent
                             )
                         }
                         Text(
-                            text = if (settings.aiAdaptiveEnabled) "AI Adaptif" else "Manual",
+                            text = stringResource(
+                                if (settings.aiAdaptiveEnabled) R.string.badge_ai_adaptive else R.string.badge_manual
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -278,7 +293,7 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${status.dnsDisplayName} • ${status.activeTargetIp}",
+                                text = "$dnsLabel • ${status.activeTargetIp}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -291,7 +306,7 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Sela Ping",
+                                text = stringResource(R.string.label_ping_interval),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -300,7 +315,7 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = status.decisionReason,
+                        text = reasonText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -327,7 +342,9 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (status.isRunning) "Hentikan Enjin" else "Mula NetPulse AI",
+                                text = stringResource(
+                                    if (status.isRunning) R.string.btn_stop_engine else R.string.btn_start_engine
+                                ),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -339,7 +356,7 @@ fun DashboardScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Ping Sekarang"
+                                contentDescription = stringResource(R.string.cd_ping_now)
                             )
                         }
                     }
@@ -347,7 +364,7 @@ fun DashboardScreen(
             }
         }
 
-        // Grid 4 Kad Sensor Perkakasan Masa Nyata
+        // 4 Real-Time Hardware Sensor Cards
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -359,11 +376,11 @@ fun DashboardScreen(
                     else -> StatusActiveGreen
                 }
                 MetricMiniCard(
-                    title = "Suhu Bateri",
+                    title = stringResource(R.string.card_battery_temp),
                     value = if (status.batteryTempC > 0f) {
                         String.format(Locale.US, "%.1f°C", status.batteryTempC)
                     } else "--°C",
-                    subtitle = "Had: ${String.format(Locale.US, "%.1f°C", settings.maxTempCelsius)}",
+                    subtitle = stringResource(R.string.sub_temp_limit, settings.maxTempCelsius),
                     icon = Icons.Rounded.Thermostat,
                     accentColor = tempColor,
                     modifier = Modifier.weight(1f)
@@ -374,9 +391,13 @@ fun DashboardScreen(
                     StatusWarningAmber
                 } else StatusPeakCyan
                 MetricMiniCard(
-                    title = "Bateri",
+                    title = stringResource(R.string.card_battery),
                     value = "${status.batteryPercent}%",
-                    subtitle = if (status.isCharging) "Sedang Dicas" else "Had Eco: ${settings.minBatteryPercent}%",
+                    subtitle = if (status.isCharging) {
+                        stringResource(R.string.sub_charging)
+                    } else {
+                        stringResource(R.string.sub_eco_limit, settings.minBatteryPercent)
+                    },
                     icon = battIcon,
                     accentColor = battColor,
                     modifier = Modifier.weight(1f)
@@ -395,13 +416,13 @@ fun DashboardScreen(
                     else -> Icons.Rounded.SignalCellularOff
                 }
                 val signalSub = if (status.signalLevel >= 0) {
-                    "Isyarat: ${status.signalLevel}/4 bar"
+                    stringResource(R.string.sub_signal_bars, status.signalLevel)
                 } else {
-                    "Aktif: ${status.sessionPingCount} ping"
+                    stringResource(R.string.sub_active_pings, status.sessionPingCount)
                 }
                 MetricMiniCard(
-                    title = "Rangkaian",
-                    value = status.networkKind.label,
+                    title = stringResource(R.string.card_network),
+                    value = stringResource(status.networkKind.labelRes),
                     subtitle = signalSub,
                     icon = netIcon,
                     accentColor = StatusPeakCyan,
@@ -409,9 +430,9 @@ fun DashboardScreen(
                 )
 
                 MetricMiniCard(
-                    title = "Data Ping Sesi",
+                    title = stringResource(R.string.card_session_ping_data),
                     value = formatBytesReadable(status.sessionAppBytes),
-                    subtitle = "Pulih beku: ${status.sessionZombieRecoveries}x",
+                    subtitle = stringResource(R.string.sub_zombie_recoveries, status.sessionZombieRecoveries),
                     icon = Icons.Rounded.Bolt,
                     accentColor = StatusActiveGreen,
                     modifier = Modifier.weight(1f)
@@ -419,7 +440,7 @@ fun DashboardScreen(
             }
         }
 
-        // Graf Latency Langsung (28 ping terkini)
+        // Live Latency Spark Bar Chart (Last 28 pings)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -440,13 +461,13 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Graf Latency Terkini",
+                                text = stringResource(R.string.card_recent_latency),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            text = "${recentLogs.size} log direkod",
+                            text = stringResource(R.string.label_logs_recorded, recentLogs.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -455,7 +476,7 @@ fun DashboardScreen(
                     LatencySparkBarChart(logs = recentLogs)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Hijau ≤55ms • Biru ≤120ms • Kuning ≤220ms • Merah Timeout/Tinggi",
+                        text = stringResource(R.string.latency_legend),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -463,7 +484,7 @@ fun DashboardScreen(
             }
         }
 
-        // Kad Penalaan Dua Hala dengan Gemini (Export JSON & Import Profil)
+        // Two-Way Gemini AI Tuning Card (Export JSON & Import Profile)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -480,12 +501,12 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Penalaan AI (Tanpa API Key)",
+                                text = stringResource(R.string.card_ai_tuning_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Profil aktif: ${settings.activeProfileName}",
+                                text = stringResource(R.string.label_active_profile, settings.activeProfileName),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -494,7 +515,7 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Eksport laporan corak .json untuk dianalisis oleh Gemini, kemudian import semula fail tetapan yang ditala terus ke dalam app.",
+                        text = stringResource(R.string.card_ai_tuning_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -511,7 +532,7 @@ fun DashboardScreen(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Salin Log")
+                            Text(stringResource(R.string.btn_copy_log))
                         }
                         FilledTonalButton(
                             onClick = {
@@ -524,7 +545,7 @@ fun DashboardScreen(
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Kongsi .json")
+                            Text(stringResource(R.string.btn_share_json))
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -538,7 +559,7 @@ fun DashboardScreen(
                     ) {
                         Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Import Profil JSON Hasil Analisis AI")
+                        Text(stringResource(R.string.btn_import_profile))
                     }
                 }
             }
@@ -548,11 +569,11 @@ fun DashboardScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { Text("Import Profil AI (.json)") },
+            title = { Text(stringResource(R.string.dialog_import_title)) },
             text = {
                 Column {
                     Text(
-                        text = "Tampal blok JSON tetapan yang dijana oleh Gemini di bawah untuk melaras DNS, had suhu, dan sela masa ping secara automatik.",
+                        text = stringResource(R.string.dialog_import_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -560,7 +581,7 @@ fun DashboardScreen(
                     OutlinedTextField(
                         value = importJsonText,
                         onValueChange = { importJsonText = it },
-                        label = { Text("Tampal JSON di sini") },
+                        label = { Text(stringResource(R.string.dialog_import_label)) },
                         minLines = 5,
                         maxLines = 9,
                         modifier = Modifier.fillMaxWidth()
@@ -576,12 +597,12 @@ fun DashboardScreen(
                     },
                     enabled = importJsonText.isNotBlank()
                 ) {
-                    Text("Terapkan")
+                    Text(stringResource(R.string.btn_apply))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
-                    Text("Batal")
+                    Text(stringResource(R.string.btn_cancel))
                 }
             }
         )

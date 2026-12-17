@@ -44,9 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ai.LearningMilestone
 import com.muzrc.netpulseai.data.UsagePatternEntity
 import com.muzrc.netpulseai.ui.NetPulseViewModel
@@ -75,17 +77,17 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Tajuk & Pemilih Tempoh Pembelajaran (24 Jam / 3 Hari / 7 Hari / 30 Hari)
+        // Header & Learning Timeframe Selector (24 Hours / 3 Days / 7 Days / 30 Days)
         item {
             Column {
                 Text(
-                    text = "Apa Yang AI Sudah Belajar",
+                    text = stringResource(R.string.pattern_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Pilih tempoh untuk lihat rumusan dinamik berdasarkan 6 sensor & corak data sebenar kau.",
+                    text = stringResource(R.string.pattern_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -100,7 +102,7 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                             onClick = { viewModel.selectMilestone(milestone) },
                             label = {
                                 Text(
-                                    text = milestone.label,
+                                    text = stringResource(milestone.labelRes),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             },
@@ -111,7 +113,7 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Kad Output Pembelajaran Dinamik (24 Jam, 3 Hari, 7 Hari, 30 Hari)
+        // Dynamic Learning Insights Card (24h, 3d, 7d, 30d)
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -148,7 +150,7 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "AI ${report.confidencePercent}%",
+                                text = stringResource(R.string.badge_ai_confidence, report.confidencePercent),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -223,7 +225,7 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // Kad Peta Haba (Heatmap) 24 Jam (96 Blok Masa)
+        // 24-Hour Heatmap Card (96 Blocks)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -237,12 +239,12 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                     ) {
                         Column {
                             Text(
-                                text = "Peta Haba 24 Jam (96 Blok)",
+                                text = stringResource(R.string.heatmap_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Setiap petak = 15 minit • ${snapshots.size} hari direkod",
+                                text = stringResource(R.string.heatmap_subtitle, snapshots.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -254,12 +256,12 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                         FilterChip(
                             selected = selectedDayType == UsagePatternEntity.DAY_TYPE_WEEKDAY,
                             onClick = { selectedDayType = UsagePatternEntity.DAY_TYPE_WEEKDAY },
-                            label = { Text("Hari Bekerja") }
+                            label = { Text(stringResource(R.string.chip_weekday)) }
                         )
                         FilterChip(
                             selected = selectedDayType == UsagePatternEntity.DAY_TYPE_WEEKEND,
                             onClick = { selectedDayType = UsagePatternEntity.DAY_TYPE_WEEKEND },
-                            label = { Text("Hujung Minggu") }
+                            label = { Text(stringResource(R.string.chip_weekend)) }
                         )
                     }
 
@@ -271,16 +273,16 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        LegendDot(color = StatusActiveGreen, text = "Puncak")
-                        LegendDot(color = StatusPeakCyan, text = "Sederhana")
-                        LegendDot(color = StatusSleepIndigo, text = "Tidur AI")
-                        LegendDot(color = MaterialTheme.colorScheme.surfaceVariant, text = "Tiada Data")
+                        LegendDot(color = StatusActiveGreen, text = stringResource(R.string.legend_peak))
+                        LegendDot(color = StatusPeakCyan, text = stringResource(R.string.legend_moderate))
+                        LegendDot(color = StatusSleepIndigo, text = stringResource(R.string.legend_ai_sleep))
+                        LegendDot(color = MaterialTheme.colorScheme.surfaceVariant, text = stringResource(R.string.legend_no_data))
                     }
                 }
             }
         }
 
-        // Butang Reset Memori AI
+        // Reset AI Memory Button
         item {
             OutlinedButton(
                 onClick = { showResetDialog = true },
@@ -290,7 +292,7 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
             ) {
                 Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Set Semula Memori Pembelajaran AI")
+                Text(stringResource(R.string.btn_reset_ai_memory))
             }
         }
     }
@@ -298,11 +300,9 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { Text("Set Semula Memori AI?") },
+            title = { Text(stringResource(R.string.dialog_reset_title)) },
             text = {
-                Text(
-                    "Semua corak 96 blok masa, log ping, dan rekod pembelajaran 24 jam–30 hari akan dipadam supaya AI belajar semula dari awal."
-                )
+                Text(stringResource(R.string.dialog_reset_desc))
             },
             confirmButton = {
                 Button(
@@ -312,12 +312,12 @@ fun PatternScreen(viewModel: NetPulseViewModel) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
                 ) {
-                    Text("Ya, Set Semula")
+                    Text(stringResource(R.string.btn_yes_reset))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) {
-                    Text("Batal")
+                    Text(stringResource(R.string.btn_cancel))
                 }
             }
         )

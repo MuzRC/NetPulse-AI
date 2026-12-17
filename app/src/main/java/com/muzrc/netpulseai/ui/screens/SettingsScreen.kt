@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -71,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +82,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muzrc.netpulseai.BuildConfig
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.AppThemeMode
 import com.muzrc.netpulseai.data.DnsCategory
 import com.muzrc.netpulseai.data.DnsPresets
@@ -96,6 +99,7 @@ import com.muzrc.netpulseai.ui.theme.StatusDangerRed
 import com.muzrc.netpulseai.ui.theme.StatusPeakCyan
 import com.muzrc.netpulseai.ui.theme.StatusSleepIndigo
 import com.muzrc.netpulseai.ui.theme.StatusWarningAmber
+import com.muzrc.netpulseai.util.AppLanguage
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -119,7 +123,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         benchmarkResults.associateBy { it.preset.id }
     }
 
-    // Semak semula status kebenaran setiap kali pengguna pulang dari tetapan sistem
+    // Re-check permissions whenever user returns from system settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -146,7 +150,68 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Pilihan Tema 3 Mod (Sistem / Gelap / Cerah)
+        // 1. App Language Selector (System / English / Melayu — Default English)
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_language_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_language_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            FilterChip(
+                                selected = settings.appLanguage == lang,
+                                onClick = { viewModel.setAppLanguage(lang) },
+                                leadingIcon = if (settings.appLanguage == lang) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                label = {
+                                    Text(
+                                        text = stringResource(lang.labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Display Theme 3 Modes (System / Dark / Light)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -154,7 +219,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Tema Paparan",
+                        text = stringResource(R.string.settings_theme_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -175,7 +240,14 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 leadingIcon = {
                                     Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
-                                label = { Text(mode.label, style = MaterialTheme.typography.labelMedium) },
+                                label = {
+                                    Text(
+                                        text = stringResource(mode.labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -184,7 +256,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 2. Status Kebenaran Latar Belakang, Notifikasi & App Info (Auto-Launch)
+        // 3. Background, Notification & App Info Permissions
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -200,16 +272,18 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Kebenaran Latar Belakang & Sistem",
+                                text = stringResource(R.string.settings_perm_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (permissionState.allGranted) {
-                                    "Semua kebenaran utama telah lengkap."
-                                } else {
-                                    "Pastikan semua aktif supaya servis 24/7 tidak dihentikan sistem."
-                                },
+                                text = stringResource(
+                                    if (permissionState.allGranted) {
+                                        R.string.settings_perm_all_ok
+                                    } else {
+                                        R.string.settings_perm_needed
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (permissionState.allGranted) StatusActiveGreen else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -219,14 +293,18 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     Spacer(modifier = Modifier.height(10.dp))
 
                     PermissionStatusRow(
-                        title = "Notifikasi Status & Kemaskini",
-                        subtitle = if (permissionState.notificationsGranted) {
-                            "Dibenarkan — status enjin & kemajuan muat turun dipaparkan."
-                        } else {
-                            "Belum dibenarkan — perlu untuk servis latar belakang & notifikasi APK."
-                        },
+                        title = stringResource(R.string.perm_notif_title),
+                        subtitle = stringResource(
+                            if (permissionState.notificationsGranted) {
+                                R.string.perm_notif_granted_sub
+                            } else {
+                                R.string.perm_notif_denied_sub
+                            }
+                        ),
                         granted = permissionState.notificationsGranted,
-                        actionLabel = if (permissionState.notificationsGranted) "Tetapan" else "Benar",
+                        actionLabel = stringResource(
+                            if (permissionState.notificationsGranted) R.string.btn_settings else R.string.btn_allow
+                        ),
                         onAction = {
                             if (!permissionState.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -242,14 +320,18 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     )
 
                     PermissionStatusRow(
-                        title = "Abaikan Pengoptimuman Bateri",
-                        subtitle = if (permissionState.batteryUnrestricted) {
-                            "Tanpa sekatan — enjin kekal stabil semasa skrin padam."
-                        } else {
-                            "Disekat sistem — benarkan supaya Android tidak membunuh servis."
-                        },
+                        title = stringResource(R.string.perm_battery_title),
+                        subtitle = stringResource(
+                            if (permissionState.batteryUnrestricted) {
+                                R.string.perm_battery_granted_sub
+                            } else {
+                                R.string.perm_battery_denied_sub
+                            }
+                        ),
                         granted = permissionState.batteryUnrestricted,
-                        actionLabel = if (permissionState.batteryUnrestricted) "Semak" else "Benar",
+                        actionLabel = stringResource(
+                            if (permissionState.batteryUnrestricted) R.string.btn_check else R.string.btn_allow
+                        ),
                         onAction = {
                             runCatching { context.startActivity(viewModel.createBatteryOptimizationIntent()) }
                         }
@@ -261,14 +343,18 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     )
 
                     PermissionStatusRow(
-                        title = "Pasang Kemaskini APK",
-                        subtitle = if (permissionState.installPackagesGranted) {
-                            "Dibenarkan — kemaskini GitHub boleh dipasang terus."
-                        } else {
-                            "Belum dibenarkan — perlu untuk pasang fail APK baharu dari app."
-                        },
+                        title = stringResource(R.string.perm_install_title),
+                        subtitle = stringResource(
+                            if (permissionState.installPackagesGranted) {
+                                R.string.perm_install_granted_sub
+                            } else {
+                                R.string.perm_install_denied_sub
+                            }
+                        ),
                         granted = permissionState.installPackagesGranted,
-                        actionLabel = if (permissionState.installPackagesGranted) "Semak" else "Benar",
+                        actionLabel = stringResource(
+                            if (permissionState.installPackagesGranted) R.string.btn_check else R.string.btn_allow
+                        ),
                         onAction = {
                             runCatching { context.startActivity(viewModel.getUnknownSourcesSettingsIntent()) }
                         }
@@ -284,13 +370,13 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     ) {
                         Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Buka App Info (Auto-Launch & Latar Belakang)")
+                        Text(stringResource(R.string.btn_open_app_info))
                     }
                 }
             }
         }
 
-        // 3. Kemaskini Aplikasi Manual (Muat Turun Latar Belakang Walau Skrin Padam + Semak Saiz & SHA-256)
+        // 4. Manual App Updates (Background Download + Size & SHA-256 Verification)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -306,12 +392,16 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Kemaskini Aplikasi (GitHub)",
+                                text = stringResource(R.string.settings_update_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Versi semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                text = stringResource(
+                                    R.string.settings_current_version,
+                                    BuildConfig.VERSION_NAME,
+                                    BuildConfig.VERSION_CODE
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -323,7 +413,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     when (val dl = downloadState) {
                         is UpdateDownloadState.Downloading -> {
                             Text(
-                                text = "Memuat turun v${dl.versionName} (${dl.percent}%) — kekal jalan walaupun skrin padam",
+                                text = stringResource(R.string.update_downloading_fmt, dl.versionName, dl.percent),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary
@@ -349,7 +439,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Mengesahkan saiz sebenar & SHA-256 untuk v${dl.versionName}...",
+                                    text = stringResource(R.string.update_verifying_fmt, dl.versionName),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -365,7 +455,11 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "v${dl.versionName} disahkan (${formatBytesReadable(dl.verifiedSizeBytes)} • SHA-256 sah)",
+                                    text = stringResource(
+                                        R.string.update_ready_fmt,
+                                        dl.versionName,
+                                        formatBytesReadable(dl.verifiedSizeBytes)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = StatusActiveGreen,
                                     fontWeight = FontWeight.SemiBold
@@ -379,7 +473,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             ) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Pasang Kemaskini Sekarang")
+                                Text(stringResource(R.string.btn_install_update_now))
                             }
                         }
 
@@ -397,7 +491,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Cuba Semak Semula")
+                                Text(stringResource(R.string.btn_retry_check))
                             }
                         }
 
@@ -409,7 +503,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Semak Kemaskini Sekarang")
+                                        Text(stringResource(R.string.btn_check_update_now))
                                     }
                                 }
 
@@ -421,13 +515,13 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        Text("Menyemak version.json di GitHub...")
+                                        Text(stringResource(R.string.update_checking))
                                     }
                                 }
 
                                 is UpdateCheckUiState.UpToDate -> {
                                     Text(
-                                        text = "Versi v${check.versionName} adalah versi paling terkini.",
+                                        text = stringResource(R.string.update_uptodate_fmt, check.versionName),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = StatusActiveGreen
                                     )
@@ -437,21 +531,26 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Semak Semula")
+                                        Text(stringResource(R.string.btn_recheck))
                                     }
                                 }
 
                                 is UpdateCheckUiState.UpdateAvailable -> {
                                     val info = check.info
+                                    val sizeLabel = if (info.expectedSizeBytes > 0) {
+                                        formatBytesReadable(info.expectedSizeBytes)
+                                    } else {
+                                        stringResource(R.string.update_official_size)
+                                    }
                                     Text(
-                                        text = "Versi Baharu Tersedia: v${info.versionName} (${if (info.expectedSizeBytes > 0) formatBytesReadable(info.expectedSizeBytes) else "Saiz rasmi"})",
+                                        text = stringResource(R.string.update_available_fmt, info.versionName, sizeLabel),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     if (info.updatedAt.isNotBlank()) {
                                         Text(
-                                            text = "Tarikh keluaran: ${info.updatedAt}",
+                                            text = stringResource(R.string.update_release_date, info.updatedAt),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -470,7 +569,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                     ) {
                                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Muat Turun & Pasang v${info.versionName}")
+                                        Text(stringResource(R.string.btn_download_install, info.versionName))
                                     }
                                 }
 
@@ -486,7 +585,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Cuba Lagi")
+                                        Text(stringResource(R.string.btn_try_again))
                                     }
                                 }
                             }
@@ -496,8 +595,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 4. Pilihan 15+ Pelayan DNS, Auto Failover, Custom IP & Ujian Penanda Aras
+        // 5. 15+ DNS Servers, Auto Failover, Custom IP & Benchmark
         item {
+            val activeDnsName = DnsPresets.displayNameFor(context, settings.selectedDnsId, settings.customDnsIp)
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -513,12 +613,12 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Pelayan DNS Sasaran",
+                                    text = stringResource(R.string.settings_dns_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Aktif: ${DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp)}",
+                                    text = stringResource(R.string.settings_dns_active, activeDnsName),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -539,11 +639,11 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         if (isBenchmarking) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Menguji semua 15 pelayan DNS...")
+                            Text(stringResource(R.string.btn_testing_dns))
                         } else {
                             Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Uji Semua DNS (Cari Paling Laju)")
+                            Text(stringResource(R.string.btn_test_all_dns))
                         }
                     }
 
@@ -551,9 +651,10 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                     // Auto Multi-DNS Failover
                     DnsOptionRow(
-                        title = "Auto Multi-DNS Failover (Disyorkan)",
-                        subtitle = "1.1.1.1 → 8.8.8.8 → 9.9.9.9 (bertukar automatik jika timeout)",
+                        title = stringResource(R.string.dns_auto_title),
+                        subtitle = stringResource(R.string.dns_auto_sub),
                         latencyBadge = null,
+                        isTimeout = false,
                         selected = settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID,
                         onClick = { viewModel.setSelectedDns(DnsPresets.AUTO_FAILOVER_ID) }
                     )
@@ -563,7 +664,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
 
-                    // Butang buka/tutup senarai 15 DNS
+                    // Toggle 15 DNS List
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -574,7 +675,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (expandDnsList) "Sembunyikan Senarai 15 Pelayan DNS" else "Lihat Semua 15 Pelayan DNS",
+                            text = stringResource(
+                                if (expandDnsList) R.string.dns_hide_list else R.string.dns_show_list
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -595,22 +698,24 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                         if (benchmarkResults.isNotEmpty()) {
                             Text(
-                                text = "Disusun mengikut latency terpantas di rangkaian kau sekarang:",
+                                text = stringResource(R.string.dns_sorted_fastest),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = StatusActiveGreen,
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                             orderedPresets.forEach { preset ->
                                 val bench = benchmarkLatencyById[preset.id]
+                                val isTimeout = bench != null && !bench.reachable
                                 val badge = when {
                                     bench == null -> null
                                     bench.reachable -> "${bench.latencyMs} ms"
-                                    else -> "Timeout"
+                                    else -> stringResource(R.string.dns_timeout)
                                 }
                                 DnsOptionRow(
                                     title = "${preset.name} (${preset.primaryIp})",
-                                    subtitle = preset.description,
+                                    subtitle = stringResource(preset.descriptionRes),
                                     latencyBadge = badge,
+                                    isTimeout = isTimeout,
                                     selected = settings.selectedDnsId == preset.id,
                                     onClick = { viewModel.setSelectedDns(preset.id) }
                                 )
@@ -619,7 +724,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             DnsCategory.entries.forEach { category ->
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = category.label,
+                                    text = stringResource(category.labelRes),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -629,8 +734,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                     .forEach { preset ->
                                         DnsOptionRow(
                                             title = "${preset.name} (${preset.primaryIp})",
-                                            subtitle = preset.description,
+                                            subtitle = stringResource(preset.descriptionRes),
                                             latencyBadge = null,
+                                            isTimeout = false,
                                             selected = settings.selectedDnsId == preset.id,
                                             onClick = { viewModel.setSelectedDns(preset.id) }
                                         )
@@ -644,9 +750,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
 
-                    // Ruang Custom IPv4
+                    // Custom IPv4 Field
                     Text(
-                        text = "Custom IPv4 / Gateway Router Sendiri",
+                        text = stringResource(R.string.dns_custom_label),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -659,7 +765,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         OutlinedTextField(
                             value = customIpInput,
                             onValueChange = { customIpInput = it },
-                            placeholder = { Text("Contoh: 192.168.8.1") },
+                            placeholder = { Text(stringResource(R.string.dns_custom_hint)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -667,14 +773,14 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             onClick = { viewModel.saveCustomDnsIp(customIpInput) },
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Rounded.Check, contentDescription = "Simpan IP")
+                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.cd_save_ip))
                         }
                     }
                 }
             }
         }
 
-        // 5. Pelindung Haba, Bateri, Protokol & Kawalan AI
+        // 6. Thermal, Battery, Protocol & AI Guardrails
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -685,7 +791,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pelindung Haba, Bateri & AI",
+                            text = stringResource(R.string.settings_guard_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -693,15 +799,15 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                     Spacer(modifier = Modifier.height(12.dp))
                     SettingSwitchRow(
-                        title = "Enjin AI Adaptif Pintar",
-                        subtitle = "Laraskan sela ping & mod tidur automatik mengikut 6 sensor.",
+                        title = stringResource(R.string.switch_ai_adaptive_title),
+                        subtitle = stringResource(R.string.switch_ai_adaptive_sub),
                         checked = settings.aiAdaptiveEnabled,
                         onCheckedChange = { viewModel.setAiAdaptiveEnabled(it) }
                     )
 
                     SettingSwitchRow(
-                        title = "Mula Automatik Selepas Restart",
-                        subtitle = "Sambung semula servis secara senyap apabila telefon dihidupkan.",
+                        title = stringResource(R.string.switch_auto_boot_title),
+                        subtitle = stringResource(R.string.switch_auto_boot_sub),
                         checked = settings.autoStartOnBoot,
                         onCheckedChange = { viewModel.setAutoStartOnBoot(it) }
                     )
@@ -711,9 +817,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
 
-                    // Protokol Ping
+                    // Ping Protocol
                     Text(
-                        text = "Protokol Paket Ping",
+                        text = stringResource(R.string.label_ping_protocol),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -725,7 +831,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 onClick = { viewModel.setPingProtocol(proto) },
                                 label = {
                                     Text(
-                                        text = if (proto == PingProtocol.UDP_LIGHTWEIGHT) "UDP Ringan" else "TCP Port 53",
+                                        text = stringResource(proto.shortLabelRes),
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 },
@@ -736,12 +842,12 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Had Suhu Maksimum
+                    // Max Temperature Limit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Had Suhu Pelindung Haba", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.slider_max_temp), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             text = String.format(Locale.US, "%.1f°C", settings.maxTempCelsius),
                             fontWeight = FontWeight.Bold,
@@ -755,12 +861,12 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         steps = 15
                     )
 
-                    // Had Bateri Minimum
+                    // Min Battery Limit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Had Minimum Mod Eco Bateri", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.slider_min_battery), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             text = "${settings.minBatteryPercent}%",
                             fontWeight = FontWeight.Bold,
@@ -774,14 +880,14 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         steps = 5
                     )
 
-                    // Sela Masa Waktu Puncak
+                    // Peak Ping Interval
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Sela Ping Waktu Puncak (4G)", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.slider_peak_interval), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "${settings.peakIntervalSec} saat",
+                            text = stringResource(R.string.unit_seconds_fmt, settings.peakIntervalSec),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -801,7 +907,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 6. Daftar Error Log (Diagnostik & Penangkap Crash)
+        // 7. Error Log Registry (Diagnostics & Crash Catcher)
         item {
             val hasCrash = errorLogs.any { it.category == ErrorCategory.CRASH }
             val badgeColor = when {
@@ -831,12 +937,12 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Daftar Error Log",
+                                    text = stringResource(R.string.settings_error_log_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Merekod crash, ralat rangkaian, servis & kemaskini (had 100 rekod).",
+                                    text = stringResource(R.string.settings_error_log_sub),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -850,7 +956,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "${errorLogs.size} ralat",
+                                text = stringResource(R.string.badge_errors_count, errorLogs.size),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = badgeColor
@@ -862,7 +968,12 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     if (latestError != null) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Terkini (${ErrorLogManager.formatTimestamp(latestError.timestamp)}): [${latestError.category.label}] ${latestError.message}",
+                            text = stringResource(
+                                R.string.label_latest_error,
+                                ErrorLogManager.formatTimestamp(latestError.timestamp),
+                                stringResource(latestError.category.labelRes),
+                                latestError.message
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -880,23 +991,27 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Lihat Log (${errorLogs.size})")
+                            Text(stringResource(R.string.btn_view_logs, errorLogs.size))
                         }
                         OutlinedButton(
                             onClick = { viewModel.copyErrorLogsToClipboard() },
                             enabled = errorLogs.isNotEmpty(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Salin", modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.btn_copy),
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Salin")
+                            Text(stringResource(R.string.btn_copy))
                         }
                     }
                 }
             }
         }
 
-        // 7. Maklumat Aplikasi & Kredit Pembangun
+        // 8. App Info & Developer Credits
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -916,17 +1031,17 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "NetPulse AI v${BuildConfig.VERSION_NAME}",
+                            text = "${stringResource(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Smart Adaptive Keep-Alive & Latency Guard",
+                            text = stringResource(R.string.about_tagline),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Dibangunkan oleh Musa Bin Sarudin (${BuildConfig.GITHUB_REPO})",
+                            text = stringResource(R.string.about_developer, BuildConfig.GITHUB_REPO),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -961,7 +1076,7 @@ private fun ErrorLogViewerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Daftar Error Log (${logs.size})")
+                Text(stringResource(R.string.dialog_error_log_title, logs.size))
             }
         },
         text = {
@@ -980,7 +1095,7 @@ private fun ErrorLogViewerDialog(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Bersih! Tiada sebarang ralat direkodkan setakat ini.",
+                        text = stringResource(R.string.error_log_clean),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -1008,16 +1123,16 @@ private fun ErrorLogViewerDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Padam", color = StatusDangerRed)
+                        Text(stringResource(R.string.btn_delete), color = StatusDangerRed)
                     }
                     FilledTonalButton(onClick = onCopyAll) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Salin Semua")
+                        Text(stringResource(R.string.btn_copy_all))
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Tutup")
+                    Text(stringResource(R.string.btn_close))
                 }
             }
         }
@@ -1028,6 +1143,7 @@ private fun ErrorLogViewerDialog(
 private fun ErrorLogItemCard(entry: ErrorLogEntry) {
     var expanded by remember(entry.id) { mutableStateOf(false) }
     val catColor = errorCategoryColor(entry.category)
+    val catLabel = stringResource(entry.category.labelRes)
 
     Column(
         modifier = Modifier
@@ -1049,7 +1165,7 @@ private fun ErrorLogItemCard(entry: ErrorLogEntry) {
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = if (entry.occurrences > 1) "${entry.category.label} x${entry.occurrences}" else entry.category.label,
+                    text = if (entry.occurrences > 1) "$catLabel x${entry.occurrences}" else catLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = catColor
@@ -1078,7 +1194,7 @@ private fun ErrorLogItemCard(entry: ErrorLogEntry) {
         if (entry.details.isNotBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (expanded) entry.details else "Ketik untuk lihat butiran teknikal...",
+                text = if (expanded) entry.details else stringResource(R.string.error_log_tap_details),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = if (expanded) FontFamily.Monospace else FontFamily.Default
                 ),
@@ -1144,6 +1260,7 @@ private fun DnsOptionRow(
     title: String,
     subtitle: String,
     latencyBadge: String?,
+    isTimeout: Boolean,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -1175,7 +1292,7 @@ private fun DnsOptionRow(
                 text = latencyBadge,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (latencyBadge == "Timeout") StatusDangerRed else StatusPeakCyan
+                color = if (isTimeout) StatusDangerRed else StatusPeakCyan
             )
         }
     }
