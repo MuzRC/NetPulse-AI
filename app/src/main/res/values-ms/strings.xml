@@ -427,4 +427,8 @@
 
     <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
     <string name="about_developer">Dibangunkan oleh Musa Bin Sarudin (%1$s)</string>
+    <!-- Teks Tampalan Logik Enjin -->
+    <string name="decision_thermal_cooldown">Menyejukkan peranti (%1$.1f°C). Ping disambung pada %2$.1f°C untuk lindungi bateri.</string>
+    <string name="decision_ai_sleep_idle">Skrin padam tanpa trafik aktif. Mod Tidur AI diaktifkan untuk jimat bateri.</string>
+    <string name="err_daily_trainer_failed">Gagal menjalankan kemaskini model harian</string>
 </resources>

@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Tampalan Pembaikan Build #2 - AdaptiveAiEngine Siap)
+Kemaskini Terakhir: 2026-12-17 (Patch Logik Enjin #1 Siap)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -93,7 +93,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 └── version.json
 
 27 directories, 47 files
-[Nota Struktur: Tiada fail baharu ditambah; tampalan pembaikan #2 hanya membaiki AdaptiveAiEngine.kt + kemaskini PANDUAN_HANDOFF_AI.txt]
+[Nota Struktur: Tiada fail baharu ditambah; Patch Logik Enjin #1 mengemaskini 5 fail sedia ada + PANDUAN_HANDOFF_AI.txt. Skema Room Database kekal tidak berubah.]
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -101,28 +101,36 @@ REKOD STATUS KERJA (PERATURAN #7)
 [SUDAH DILAKSANAKAN]
 - Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
 - Jana dan kemaskini fail PANDUAN_HANDOFF_AI.txt dengan 7 peraturan tetap & struktur berkunci.
-- Semakan penuh 23 fail sumber projek (20 fail utama + 3 fail tambahan).
-- FASA 1 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa1.zip):
-  * Tambah util/LocaleManager.kt, res/values/strings.xml (EN default), res/values-ms/strings.xml (MS).
-  * Kemaskini data/UserPreferences.kt, NetPulseApp.kt, MainActivity.kt, PANDUAN_HANDOFF_AI.txt.
-- FASA 2 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa2.zip):
-  * Kemaskini DnsPresets.kt, ErrorLogManager.kt, SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt, AdaptiveAiEngine.kt, AppUpdateManager.kt, PulseForegroundService.kt, UpdateDownloadService.kt, PANDUAN_HANDOFF_AI.txt.
-- FASA 3 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa3.zip):
-  * Kemaskini NetPulseViewModel.kt, DashboardScreen.kt, DataTrafficScreen.kt, PatternScreen.kt, SettingsScreen.kt (kad pemilih bahasa System/EN/MS), PANDUAN_HANDOFF_AI.txt.
-- TAMPALAN PEMBAIKAN BUILD #1 (SIAP - NetPulse-AI_Dwibahasa_Fix1.zip):
-  * Baiki aksara baris baharu dalam string semakan SHA-256 pada AppUpdateManager.kt dan regex IPv4 pada DnsPresets.kt (lepas :app:kspReleaseKotlin).
-- TAMPALAN PEMBAIKAN BUILD #2 (SIAP - NetPulse-AI_Dwibahasa_Fix2.zip):
-  * Baiki semua 54 pemegang tempat berposisi (%1$s, %1$d, %1$.1f, dsb.) dalam string fallback locString pada app/src/main/java/com/muzrc/netpulseai/ai/AdaptiveAiEngine.kt kepada format standard tanpa tanda '$' (%s, %d, %.1f) supaya tidak ditafsir sebagai template pembolehubah Kotlin.
+- Naik taraf Dwibahasa penuh (System / English / Melayu, default English):
+  * Fasa 1 (NetPulse-AI_Dwibahasa_Fasa1.zip), Fasa 2 (NetPulse-AI_Dwibahasa_Fasa2.zip), Fasa 3 (NetPulse-AI_Dwibahasa_Fasa3.zip).
+  * Tampalan Build #1 (Fix1) & #2 (Fix2) — berjaya bina & jalan v1.0.22 di peranti tanpa ralat (0 error log).
+- Semakan laporan diagnostik 19 hari (netpulse-ai-report-20261217-1529.json) serta audit DailyTrainerWorker.kt & AppDao.kt.
+- PATCH LOGIK ENJIN #1 (SIAP - NetPulse-AI_Enjin_Patch1.zip):
+  * AdaptiveAiEngine.kt:
+    - Tambah hysteresis haba 1.5°C (elak kitaran jeda/sambung berulang di 39.9°C <-> 40.0°C).
+    - Tambah backoff pintar pada Zombie Recovery (elak spam ping 10s jika talian ISP terputus lama).
+    - Tukar ambang trafik kepada kadar bait/saat (bytes/sec) + pemberat EMA berkadar tempoh kitaran (elak kitaran aktif 18s menenggelamkan mod tidur 60-90s).
+    - Tambah AI Sleep adaptif untuk jadual/syif bergilir (masuk AI Sleep selepas 3 kitaran skrin padam tanpa trafik).
+    - Rekod observedMaxTempC sebenar dalam refreshDailySnapshot walaupun semasa THERMAL_PAUSE.
+  * PulseForegroundService.kt:
+    - Kira insiden thermalPauses hanya pada peralihan masuk THERMAL_PAUSE (bukan setiap kitaran/bangun skrin).
+    - Jejak pendingMaxTempC sebenar setiap kitaran dan hantar ke snapshot harian.
+    - Jejak tempoh kitaran sebenar (lastCycleElapsedSec) & quietScreenOffStreak untuk enjin AI.
+  * DailyTrainerWorker.kt:
+    - Baiki Decay Factor harian supaya berjalan pada semua blok berdata (bukan hanya >3 hari) agar blok jadual syif lama serta timeoutHotspots sentiasa relevan dengan 5-7 hari terkini.
+    - Gunakan teks ralat dwibahasa (err_daily_trainer_failed) & LocaleManager.
+  * res/values/strings.xml & res/values-ms/strings.xml:
+    - Tambah 3 kunci teks dwibahasa (decision_thermal_cooldown, decision_ai_sleep_idle, err_daily_trainer_failed).
   * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Dwibahasa_Fix2.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk jalankan semula binaan APK di GitHub Actions.
+- Ekstrak NetPulse-AI_Enjin_Patch1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
 
 [DALAM PERANCANGAN]
-- Semakan ujian APK hasil binaan GitHub Actions (pasang & uji bahasa default English serta pertukaran System / English / Melayu).
-- Tunggu arahan penambahbaikan atau semakan seterusnya daripada pengguna.
+- Pasang APK baharu dan semak laporan diagnostik selepas 24–72 jam (pastikan thermalPauses terkawal, maxTempC tepat, dan nisbah AI Sleep meningkat lebih baik).
+- Tunggu arahan lanjut daripada pengguna jika mahu tambah Profil JSON Talaan atau ciri baharu lain.
 
 ================================================================================
 ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fix2.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki format fallback string AdaptiveAiEngine (buang konflik template Kotlin)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Enjin_Patch1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki logik enjin AI: hysteresis haba, maxTempC sebenar, EMA berkadar masa & daily decay") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

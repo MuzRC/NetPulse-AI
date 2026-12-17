@@ -427,4 +427,8 @@
 
     <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
     <string name="about_developer">Developed by Musa Bin Sarudin (%1$s)</string>
+    <!-- Engine Logic Patch Strings -->
+    <string name="decision_thermal_cooldown">Cooling down (%1$.1f°C). Pinging resumes at %2$.1f°C to protect battery.</string>
+    <string name="decision_ai_sleep_idle">Screen off with idle traffic. AI Sleep active to save battery.</string>
+    <string name="err_daily_trainer_failed">Failed to run daily model update</string>
 </resources>

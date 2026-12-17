@@ -162,17 +162,26 @@ data class LearningReportOutput(
 /**
  * On-Device Statistical & Adaptive AI Engine:
  * - Reads 6 lightweight hardware sensors
- * - 3 Smart Rules: 5m Pre-Wake Buffer, Zombie Stall Detection, and Decay Factor
+ * - Smart Rules: Thermal Hysteresis (1.5C cooldown), Rate-Normalized Traffic,
+ *   5m Pre-Wake Buffer, Backoff Zombie Stall Detection, and Time-Proportional EMA
  * - Generates localized dynamic learning insights for 24h, 3d, 7d, and 30d milestones
  */
 class AdaptiveAiEngine(private val context: Context? = null) {
 
     companion object {
-        // Real traffic threshold (> 24 KB per cycle) so tiny notifications don't fool AI
+        // Rate-based thresholds (bytes/sec) so sleep cycles (60-90s) don't falsely count as active
+        private const val ACTIVE_TRAFFIC_BPS = 1_024L
+        private const val HOTSPOT_TRAFFIC_BPS = 2_560L
+        private const val MINOR_SYNC_BPS = 512L
+
+        // Short-cycle fallback byte thresholds (for cycles <= 35s)
         private const val ACTIVE_TRAFFIC_THRESHOLD_BYTES = 24_576L
         private const val BACKGROUND_HOTSPOT_TRAFFIC_BYTES = 65_536L
         private const val ZOMBIE_TX_THRESHOLD_BYTES = 2_048L
-        private const val EMA_ALPHA = 0.25f
+
+        // Thermal cooldown hysteresis (prevents 39.9C <-> 40.0C flapping)
+        private const val THERMAL_HYSTERESIS_C = 1.5f
+        private const val QUIET_STREAK_FOR_SLEEP = 3
     }
 
     private fun locString(@StringRes resId: Int, fallback: String, vararg args: Any): String {
@@ -192,7 +201,10 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         settings: NetPulseSettings,
         currentPattern: UsagePatternEntity?,
         nextPattern: UsagePatternEntity?,
-        consecutiveTimeouts: Int
+        consecutiveTimeouts: Int,
+        isCurrentlyThermalPaused: Boolean = false,
+        cycleElapsedSec: Int = 30,
+        quietScreenOffStreak: Int = 0
     ): AiDecision {
         // 1. Check internet connectivity first (0% energy use if offline)
         if (!sensor.isNetworkConnected || sensor.networkKind == NetworkKind.NONE) {
@@ -211,7 +223,8 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         val currentScore = currentPattern?.activityScore ?: 0.35f
         val nextScore = nextPattern?.activityScore ?: 0.35f
 
-        // 2. Thermal Guardrail
+        // 2. Thermal Guardrail with 1.5C Hysteresis (eliminates boundary flapping)
+        val resumeTempC = (settings.maxTempCelsius - THERMAL_HYSTERESIS_C).coerceAtLeast(34.0f)
         if (sensor.batteryTempC >= settings.maxTempCelsius) {
             return AiDecision(
                 state = EngineState.THERMAL_PAUSE,
@@ -222,6 +235,20 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                     "Battery temp %.1f°C exceeds %.1f°C limit. Pinging paused to cool down.",
                     sensor.batteryTempC,
                     settings.maxTempCelsius
+                ),
+                bucketScore = currentScore
+            )
+        }
+        if (isCurrentlyThermalPaused && sensor.batteryTempC > resumeTempC) {
+            return AiDecision(
+                state = EngineState.THERMAL_PAUSE,
+                shouldPingNow = false,
+                nextDelaySeconds = 60,
+                reason = locString(
+                    R.string.decision_thermal_cooldown,
+                    "Cooling down (%.1f°C). Pinging resumes at %.1f°C to protect battery.",
+                    sensor.batteryTempC,
+                    resumeTempC
                 ),
                 bucketScore = currentScore
             )
@@ -243,16 +270,18 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             )
         }
 
-        // 4. Smart Rule #2: Detect "Zombie" Stalled Connections (Silent Stall)
+        // 4. Smart Rule #2: Detect "Zombie" Stalled Connections with Backoff Protection
         val hasStalledTraffic = sensor.deltaTotalTxBytes >= ZOMBIE_TX_THRESHOLD_BYTES &&
             sensor.deltaTotalRxBytes == 0L &&
             (sensor.isScreenOn || sensor.deltaTotalTxBytes >= 8_192L)
 
-        if (hasStalledTraffic || (consecutiveTimeouts >= 2 && sensor.isScreenOn)) {
+        val shouldAttemptTimeoutRecovery = consecutiveTimeouts in 2..6 && sensor.isScreenOn
+        if (hasStalledTraffic || shouldAttemptTimeoutRecovery) {
+            val recoveryDelay = if (consecutiveTimeouts >= 4) 25 else 12
             return AiDecision(
                 state = EngineState.ZOMBIE_RECOVERY,
                 shouldPingNow = true,
-                nextDelaySeconds = 10,
+                nextDelaySeconds = recoveryDelay,
                 reason = locString(
                     R.string.decision_zombie_recovery,
                     "Stalled data path detected (Tx rising without Rx / consecutive timeouts). Sending recovery pulse."
@@ -282,6 +311,14 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             )
         }
 
+        // Rate-normalized traffic classification
+        val safeElapsed = cycleElapsedSec.coerceAtLeast(5)
+        val bytesPerSec = sensor.deltaTotalBytes / safeElapsed
+        val hasBackgroundStreamingOrHotspot = bytesPerSec >= HOTSPOT_TRAFFIC_BPS ||
+            (safeElapsed <= 35 && sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES)
+        val hasActiveTraffic = bytesPerSec >= ACTIVE_TRAFFIC_BPS ||
+            (safeElapsed <= 35 && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES)
+
         // 5. Smart Rule #1: Pre-Wake Buffer (5 minutes before predicted peak block)
         val minuteInBucket = sensor.minuteOfHour % 15
         val minutesToNextBucket = 15 - minuteInBucket
@@ -306,9 +343,8 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         }
 
         // 6. Check Deep Doze & AI Sleep (screen off & no hotspot/background traffic)
-        val hasBackgroundStreamingOrHotspot = sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES
         if (!sensor.isScreenOn && !hasBackgroundStreamingOrHotspot) {
-            if (sensor.isDozeMode && currentScore < 0.50f) {
+            if (sensor.isDozeMode && currentScore < 0.55f) {
                 return AiDecision(
                     state = EngineState.DOZE_SLEEP,
                     shouldPingNow = false,
@@ -320,7 +356,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                     bucketScore = currentScore
                 )
             }
-            if (currentScore < 0.30f && !sensor.isCharging) {
+            if (!sensor.isCharging && currentScore < 0.35f) {
                 return AiDecision(
                     state = EngineState.AI_SLEEP,
                     shouldPingNow = false,
@@ -332,12 +368,26 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                     bucketScore = currentScore
                 )
             }
+            // Shift-change protection: if screen stays off with idle traffic for 3+ cycles,
+            // sleep immediately even if previous week's shift had high historical activity
+            if (!sensor.isCharging && quietScreenOffStreak >= QUIET_STREAK_FOR_SLEEP) {
+                return AiDecision(
+                    state = EngineState.AI_SLEEP,
+                    shouldPingNow = false,
+                    nextDelaySeconds = 60,
+                    reason = locString(
+                        R.string.decision_ai_sleep_idle,
+                        "Screen off with idle traffic. AI Sleep active to save battery."
+                    ),
+                    bucketScore = currentScore
+                )
+            }
         }
 
         // 7. Determine Smart Active Interval (Peak vs Normal vs Wi-Fi vs Weak Signal)
         val isUserActivelyUsing = sensor.isScreenOn ||
             hasBackgroundStreamingOrHotspot ||
-            sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES
+            hasActiveTraffic
 
         if (sensor.networkKind == NetworkKind.WIFI) {
             val wifiBase = if (isUserActivelyUsing && currentScore >= 0.65f) {
@@ -361,11 +411,15 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
         // Mobile Data Network (4G/5G)
         val isWeakSignal = sensor.signalLevel in 0..1
-        val isPeakState = (currentScore >= 0.65f) ||
-            (sensor.isScreenOn && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES) ||
-            (sensor.isCharging && sensor.isScreenOn)
+        val isProlongedOutage = consecutiveTimeouts > 6
+        val isPeakState = !isProlongedOutage && (
+            (currentScore >= 0.65f && sensor.isScreenOn) ||
+                (sensor.isScreenOn && hasActiveTraffic) ||
+                (sensor.isCharging && sensor.isScreenOn)
+            )
 
         val baseMobileInterval = when {
+            isProlongedOutage -> settings.normalIntervalSec.coerceAtLeast(45)
             isPeakState && isWeakSignal -> (settings.peakIntervalSec - 3).coerceAtLeast(12)
             isPeakState -> settings.peakIntervalSec
             isUserActivelyUsing -> ((settings.peakIntervalSec + settings.normalIntervalSec) / 2)
@@ -403,7 +457,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
     /**
      * Preventive Thermal Throttling:
-     * If temperature approaches the limit (within ~2°C) or this time bucket is historically warm,
+     * If temperature approaches the limit (within ~2.5C) or this time bucket is historically warm,
      * stretch the interval early to prevent overheating.
      */
     private fun applyPreventiveThermalThrottling(
@@ -424,13 +478,15 @@ class AdaptiveAiEngine(private val context: Context? = null) {
     }
 
     /**
-     * Lightly update 15-minute bucket learning score (Exponential Moving Average).
+     * Time-proportional EMA learning for 15-minute buckets so fast 18s active loops
+     * do not outweigh 60-90s quiet sleep cycles.
      */
     fun computeUpdatedPattern(
         existing: UsagePatternEntity?,
         sensor: SensorSnapshot,
         pingLatencyMs: Int?,
-        pingSucceeded: Boolean?
+        pingSucceeded: Boolean?,
+        cycleElapsedSec: Int = 30
     ): UsagePatternEntity {
         val id = UsagePatternEntity.createId(sensor.dayType, sensor.bucketIndex)
         val current = existing ?: UsagePatternEntity(
@@ -439,19 +495,29 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             bucketIndex = sensor.bucketIndex
         )
 
+        val safeElapsed = cycleElapsedSec.coerceAtLeast(5)
+        val bytesPerSec = sensor.deltaTotalBytes / safeElapsed
+        val isActiveTraffic = bytesPerSec >= ACTIVE_TRAFFIC_BPS ||
+            (safeElapsed <= 35 && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES)
+        val isHotspotTraffic = bytesPerSec >= HOTSPOT_TRAFFIC_BPS ||
+            (safeElapsed <= 35 && sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES)
+
         val observedScore = when {
-            sensor.isScreenOn && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES -> 1.0f
-            sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES -> 0.85f
-            sensor.isScreenOn -> 0.60f
+            sensor.isScreenOn && isActiveTraffic -> 1.0f
+            isHotspotTraffic -> 0.85f
+            sensor.isScreenOn -> 0.55f
             sensor.isDozeMode -> 0.02f
-            sensor.deltaTotalBytes >= 8_192L -> 0.30f
-            else -> 0.08f
+            bytesPerSec >= MINOR_SYNC_BPS -> 0.28f
+            else -> 0.06f
         }
+
+        // Normalize EMA weight by cycle length (18s -> ~0.075, 45s -> ~0.19, 60-90s -> 0.25-0.30)
+        val effectiveAlpha = (safeElapsed / 240f).coerceIn(0.06f, 0.30f)
 
         val blendedScore = if (current.sampleCount == 0) {
             observedScore
         } else {
-            ((current.activityScore * (1f - EMA_ALPHA)) + (observedScore * EMA_ALPHA))
+            ((current.activityScore * (1f - effectiveAlpha)) + (observedScore * effectiveAlpha))
                 .coerceIn(0.02f, 1.0f)
         }
 
@@ -493,6 +559,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
     /**
      * Create or update daily learning snapshot (for 24h, 3d, 7d, 30d history).
+     * Includes observedMaxTempC so real temperatures during THERMAL_PAUSE are recorded accurately.
      */
     suspend fun refreshDailySnapshot(
         dao: AppDao,
@@ -504,7 +571,8 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         sleepMinutesInc: Int = 0,
         thermalPauseInc: Int = 0,
         zombieRecoveryInc: Int = 0,
-        latestIntervalSec: Int = 30
+        latestIntervalSec: Int = 30,
+        observedMaxTempC: Float = 0f
     ) {
         val existing = dao.getSnapshotByDate(dateKey)
         val parsedDate = runCatching {
@@ -527,9 +595,10 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
         val avgTemp = if (logsForDate.isNotEmpty()) {
             logsForDate.map { it.batteryTempC.toDouble() }.average().toFloat()
-        } else (existing?.avgTempC ?: 0f)
+        } else (existing?.avgTempC ?: observedMaxTempC)
         val maxTemp = maxOf(
             logsForDate.maxOfOrNull { it.batteryTempC } ?: 0f,
+            observedMaxTempC,
             existing?.maxTempC ?: 0f
         )
 
@@ -1066,7 +1135,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             val matches = if (high) {
                 p != null && p.activityScore >= 0.55f
             } else {
-                p != null && p.activityScore <= 0.25f
+                p != null && p.activityScore <= 0.30f
             }
             if (matches) {
                 if (curStart == -1) curStart = b

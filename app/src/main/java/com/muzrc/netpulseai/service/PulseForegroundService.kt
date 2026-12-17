@@ -98,11 +98,17 @@ class PulseForegroundService : Service() {
     private var sessionAppBytes = 0L
     private var sessionZombieRecoveries = 0
 
+    // State & accuracy trackers (thermal hysteresis, true incident counting, cycle-normalized learning)
+    private var previousEngineState: EngineState = EngineState.STOPPED
+    private var lastCycleElapsedSec: Int = 30
+    private var quietScreenOffStreak: Int = 0
+
     // Snapshot time buffer (saves I/O by batching daily snapshot flushes)
     private var pendingActiveSec = 0
     private var pendingSleepSec = 0
     private var pendingThermalPauses = 0
     private var pendingZombieCount = 0
+    private var pendingMaxTempC = 0f
     private var lastSnapshotFlushMillis = 0L
     private var currentTrackedDateKey = ""
 
@@ -163,6 +169,10 @@ class PulseForegroundService : Service() {
 
         if (loopJob?.isActive != true) {
             sensorMonitor.resetTrafficBaseline()
+            previousEngineState = EngineState.STOPPED
+            lastCycleElapsedSec = 30
+            quietScreenOffStreak = 0
+            pendingMaxTempC = 0f
             serviceScope.launch {
                 prefsRepo.ensureFirstLaunchRecorded()
                 prefsRepo.setServiceEnabled(true)
@@ -178,16 +188,17 @@ class PulseForegroundService : Service() {
         loopJob?.cancel()
         val locCtx = loc()
         val flushDate = currentTrackedDateKey
-        if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0)) {
+        if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0 || pendingMaxTempC > 0f)) {
             val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
             val sleepMin = (pendingSleepSec / 60).coerceAtLeast(if (pendingSleepSec >= 30) 1 else 0)
             val thermalInc = pendingThermalPauses
             val zombieInc = pendingZombieCount
+            val maxTemp = pendingMaxTempC
             val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
             val flushErrFallback = locCtx.getString(R.string.err_flush_snapshot_destroy)
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
-                    flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval)
+                    flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval, maxTemp)
                 }.onFailure { err ->
                     ErrorLogManager.log(
                         ErrorCategory.SERVICE,
@@ -198,6 +209,7 @@ class PulseForegroundService : Service() {
                 }
             }
         }
+        previousEngineState = EngineState.STOPPED
         _liveStatus.value = _liveStatus.value.copy(
             isRunning = false,
             engineState = EngineState.STOPPED,
@@ -227,18 +239,37 @@ class PulseForegroundService : Service() {
                         // Midnight rollover -> flush remaining snapshot for previous day
                         flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
                         currentTrackedDateKey = sensor.dateKey
+                        pendingMaxTempC = 0f
+                    }
+
+                    // Always record true peak temperature even when pinging is paused by Thermal Guard
+                    if (sensor.batteryTempC > pendingMaxTempC) {
+                        pendingMaxTempC = sensor.batteryTempC
+                    }
+
+                    val safeElapsed = lastCycleElapsedSec.coerceAtLeast(5)
+                    val bytesPerSec = sensor.deltaTotalBytes / safeElapsed
+                    val isQuietScreenOff = !sensor.isScreenOn && bytesPerSec < 256L
+                    quietScreenOffStreak = if (isQuietScreenOff) {
+                        (quietScreenOffStreak + 1).coerceAtMost(20)
+                    } else {
+                        0
                     }
 
                     val currentPattern = dao.getPattern(sensor.dayType, sensor.bucketIndex)
                     val nextBucket = (sensor.bucketIndex + 1) % 96
                     val nextPattern = dao.getPattern(sensor.dayType, nextBucket)
 
+                    val wasThermalPaused = (previousEngineState == EngineState.THERMAL_PAUSE)
                     val decision = aiEngine.evaluateDecision(
                         sensor = sensor,
                         settings = settings,
                         currentPattern = currentPattern,
                         nextPattern = nextPattern,
-                        consecutiveTimeouts = consecutiveTimeouts
+                        consecutiveTimeouts = consecutiveTimeouts,
+                        isCurrentlyThermalPaused = wasThermalPaused,
+                        cycleElapsedSec = safeElapsed,
+                        quietScreenOffStreak = quietScreenOffStreak
                     )
 
                     var pingLatency = _liveStatus.value.lastLatencyMs
@@ -310,7 +341,8 @@ class PulseForegroundService : Service() {
                             )
                         )
                     } else {
-                        if (decision.state == EngineState.THERMAL_PAUSE) {
+                        // Count true thermal pause incident only on transition into THERMAL_PAUSE
+                        if (decision.state == EngineState.THERMAL_PAUSE && !wasThermalPaused) {
                             pendingThermalPauses++
                         }
                         if (decision.state == EngineState.NO_NETWORK) {
@@ -318,12 +350,15 @@ class PulseForegroundService : Service() {
                         }
                     }
 
-                    // Update 96-block learned pattern in Room DB
+                    previousEngineState = decision.state
+
+                    // Update 96-block learned pattern in Room DB with cycle-normalized EMA weight
                     val updatedPattern = aiEngine.computeUpdatedPattern(
                         existing = currentPattern,
                         sensor = sensor,
                         pingLatencyMs = if (didPing) pingLatency else null,
-                        pingSucceeded = if (didPing) pingSuccess else null
+                        pingSucceeded = if (didPing) pingSuccess else null,
+                        cycleElapsedSec = safeElapsed
                     )
                     dao.upsertPattern(updatedPattern)
 
@@ -373,6 +408,7 @@ class PulseForegroundService : Service() {
                     val elapsedSec = ((System.currentTimeMillis() - cycleStartMillis) / 1000L)
                         .toInt()
                         .coerceIn(1, decision.nextDelaySeconds + 5)
+                    lastCycleElapsedSec = elapsedSec
 
                     when (decision.state) {
                         EngineState.AI_SLEEP,
@@ -447,11 +483,13 @@ class PulseForegroundService : Service() {
 
         val thermalInc = pendingThermalPauses
         val zombieInc = pendingZombieCount
+        val maxTemp = pendingMaxTempC
         pendingThermalPauses = 0
         pendingZombieCount = 0
+        pendingMaxTempC = 0f
         lastSnapshotFlushMillis = now
 
-        flushSnapshotToDb(dateKey, activeMin, sleepMin, thermalInc, zombieInc, latestIntervalSec)
+        flushSnapshotToDb(dateKey, activeMin, sleepMin, thermalInc, zombieInc, latestIntervalSec, maxTemp)
     }
 
     private suspend fun flushSnapshotToDb(
@@ -460,7 +498,8 @@ class PulseForegroundService : Service() {
         sleepMin: Int,
         thermalInc: Int,
         zombieInc: Int,
-        latestIntervalSec: Int
+        latestIntervalSec: Int,
+        observedMaxTempC: Float = 0f
     ) {
         val dao = db.appDao()
         val zone = ZoneId.systemDefault()
@@ -484,7 +523,8 @@ class PulseForegroundService : Service() {
             sleepMinutesInc = sleepMin,
             thermalPauseInc = thermalInc,
             zombieRecoveryInc = zombieInc,
-            latestIntervalSec = latestIntervalSec
+            latestIntervalSec = latestIntervalSec,
+            observedMaxTempC = observedMaxTempC
         )
     }
 
