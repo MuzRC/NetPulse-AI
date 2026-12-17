@@ -1,12 +1,12 @@
 {
-  "versionCode": 26,
-  "versionName": "1.0.26",
-  "latestVersion": "1.0.26",
-  "fileName": "NetPulse-AI-v1.0.26-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.26/NetPulse-AI-v1.0.26-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.26/NetPulse-AI-v1.0.26-signed.apk",
+  "versionCode": 29,
+  "versionName": "1.0.29",
+  "latestVersion": "1.0.29",
+  "fileName": "NetPulse-AI-v1.0.29-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.29/NetPulse-AI-v1.0.29-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.29/NetPulse-AI-v1.0.29-signed.apk",
   "size": 1741111,
-  "sha256": "dc2909c5bb2334b477212e2fb69109e9bfa36e720ab497f8fdb11ceb561f827f",
-  "releaseNotes": "- Baiki In-App Updater: PackageInstaller.Session, jeda servis sementara & auto-sambung MY_PACKAGE_REPLACED\n- chore: kemaskini version.json ke v1.0.24 (build 24) [skip ci]",
+  "sha256": "4359cf80053ad436571b0e49ee875870fa57fde30956221c16efdb4646e8a106",
+  "releaseNotes": "- Hotfix: baiki escape tanda petik strings.xml (EN/MS) & ipv4Regex DnsPresets.kt\n- Kemas senarai 9 DNS MY/SG, 5-IP failover timeout 1.2s & susun semula tab Tetapan\n- chore: kemaskini version.json ke v1.0.26 (build 26) [skip ci]",
   "updatedAt": "2026-12-17"
 }
