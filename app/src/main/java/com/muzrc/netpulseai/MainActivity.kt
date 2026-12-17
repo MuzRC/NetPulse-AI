@@ -1,6 +1,7 @@
 package com.muzrc.netpulseai
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +47,8 @@ import com.muzrc.netpulseai.ui.screens.DataTrafficScreen
 import com.muzrc.netpulseai.ui.screens.PatternScreen
 import com.muzrc.netpulseai.ui.screens.SettingsScreen
 import com.muzrc.netpulseai.ui.theme.NetPulseAiTheme
+import com.muzrc.netpulseai.util.AppLanguage
+import com.muzrc.netpulseai.util.LocaleManager
 
 private data class NavTab(
     val label: String,
@@ -53,17 +57,32 @@ private data class NavTab(
 
 class MainActivity : ComponentActivity() {
 
+    private var appliedLanguage: AppLanguage = AppLanguage.ENGLISH
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LocaleManager.init(this)
+        appliedLanguage = LocaleManager.getSavedLanguage(this)
         requestNotificationPermissionIfNeeded()
 
         setContent {
             val vm: NetPulseViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
+            val activeLanguage by LocaleManager.languageFlow.collectAsStateWithLifecycle()
+
+            LaunchedEffect(activeLanguage) {
+                if (activeLanguage != appliedLanguage) {
+                    recreate()
+                }
+            }
 
             NetPulseAiTheme(themeMode = settings.themeMode) {
                 NetPulseMainScaffold(
@@ -95,12 +114,17 @@ private fun NetPulseMainScaffold(
     viewModel: NetPulseViewModel,
     onRequestBatteryOptimization: (android.content.Intent) -> Unit
 ) {
-    val tabs = remember {
+    val homeLabel = stringResource(R.string.nav_home)
+    val aiPatternsLabel = stringResource(R.string.nav_ai_patterns)
+    val dataLabel = stringResource(R.string.nav_data)
+    val settingsLabel = stringResource(R.string.nav_settings)
+
+    val tabs = remember(homeLabel, aiPatternsLabel, dataLabel, settingsLabel) {
         listOf(
-            NavTab("Utama", Icons.Rounded.Home),
-            NavTab("Corak AI", Icons.Rounded.AutoAwesome),
-            NavTab("Data", Icons.Rounded.DataUsage),
-            NavTab("Tetapan", Icons.Rounded.Settings)
+            NavTab(homeLabel, Icons.Rounded.Home),
+            NavTab(aiPatternsLabel, Icons.Rounded.AutoAwesome),
+            NavTab(dataLabel, Icons.Rounded.DataUsage),
+            NavTab(settingsLabel, Icons.Rounded.Settings)
         )
     }
 
@@ -119,7 +143,7 @@ private fun NetPulseMainScaffold(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (selectedTab == 0) "NetPulse AI" else tabs[selectedTab].label,
+                        text = if (selectedTab == 0) stringResource(R.string.app_name) else tabs[selectedTab].label,
                         fontWeight = FontWeight.Bold
                     )
                 },

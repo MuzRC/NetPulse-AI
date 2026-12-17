@@ -1,119 +1,126 @@
-====================================================================
-PANDUAN HANDOFF AI - PROJEK VOLTPULSE
-====================================================================
+================================================================================
+PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
+Kemaskini Terakhir: 2026-12-17 (Fasa 1 Dwibahasa Siap)
+================================================================================
 
-[ARAHAN TETAP - DILARANG DIPADAM ATAU DIUBAH OLEH AI]
+[PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
 1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
 2. Hanya bagi link download zip dalam chat dan jangan tunjuk kod. Fail panduan AI teks juga perlu dikemaskini setiap kali fail zip dijana.
 3. Jangan jana kod tanpa arahan.
 4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
 5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
 6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
-7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
 
-*Arahan ini dilarang dipadam.*
+Arahan ini dilarang dipadam.
 
-====================================================================
-[STRUKTUR FAIL PROJEK - TIDAK BOLEH DIPADAM / DIUBAH OLEH AI KECUALI JIKA ADA FAIL YANG DIPADAM ATAU DIUBAH]
-====================================================================
+================================================================================
+STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA ADA FAIL DIPADAM ATAU DIUBAH)
+================================================================================
 .
 ├── .github
-│   └── workflows
-│       └── build-apk.yml
+│   └── workflows
+│       └── build-apk.yml
+├── .gitignore
 ├── PANDUAN_HANDOFF_AI.txt
 ├── README.md
 ├── app
-│   ├── build.gradle.kts
-│   ├── proguard-rules.pro
-│   └── src
-│       └── main
-│           ├── AndroidManifest.xml
-│           ├── java
-│           │   └── com
-│           │       └── muzrc
-│           │           └── voltpulse
-│           │               ├── MainActivity.kt
-│           │               ├── VoltPulseApp.kt
-│           │               ├── core
-│           │               │   ├── sensor
-│           │               │   │   ├── BatteryHealthCalculator.kt
-│           │               │   │   └── BatteryTelemetryManager.kt
-│           │               │   ├── shizuku
-│           │               │   │   └── ShizukuBridge.kt
-│           │               │   ├── updater
-│           │               │   │   └── GitHubUpdateManager.kt
-│           │               │   └── usage
-│           │               │       └── AppUsageTracker.kt
-│           │               ├── data
-│           │               │   ├── local
-│           │               │   │   ├── VoltPulseDatabase.kt
-│           │               │   │   ├── dao
-│           │               │   │   │   └── BatteryDao.kt
-│           │               │   │   └── entity
-│           │               │   │       └── BatteryEntities.kt
-│           │               │   └── repository
-│           │               │       └── BatteryRepository.kt
-│           │               ├── service
-│           │               │   ├── BatteryMonitorService.kt
-│           │               │   ├── BootReceiver.kt
-│           │               │   └── LogCleanupWorker.kt
-│           │               └── ui
-│           │                   ├── components
-│           │                   │   ├── HealthMetricGrid.kt
-│           │                   │   ├── RealtimePowerCard.kt
-│           │                   │   ├── TelemetryChartCanvas.kt
-│           │                   │   └── UpdateDialog.kt
-│           │                   ├── navigation
-│           │                   │   └── VoltPulseNavGraph.kt
-│           │                   ├── screens
-│           │                   │   ├── apps
-│           │                   │   │   ├── AppUsageScreen.kt
-│           │                   │   │   └── AppUsageViewModel.kt
-│           │                   │   ├── dashboard
-│           │                   │   │   ├── DashboardScreen.kt
-│           │                   │   │   └── DashboardViewModel.kt
-│           │                   │   ├── history
-│           │                   │   │   ├── HistoryScreen.kt
-│           │                   │   │   └── HistoryViewModel.kt
-│           │                   │   └── settings
-│           │                   │       ├── SettingsScreen.kt
-│           │                   │       └── SettingsViewModel.kt
-│           │                   └── theme
-│           │                       ├── Color.kt
-│           │                       ├── Theme.kt
-│           │                       └── Type.kt
-│           └── res
-│               ├── drawable
-│               │   └── ic_launcher_foreground.xml
-│               ├── mipmap-anydpi-v26
-│               │   ├── ic_launcher.xml
-│               │   └── ic_launcher_round.xml
-│               ├── values
-│               │   ├── colors.xml
-│               │   └── strings.xml
-│               └── xml
-│                   └── file_paths.xml
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── java
+│           │   └── com
+│           │       └── muzrc
+│           │           └── netpulseai
+│           │               ├── MainActivity.kt
+│           │               ├── NetPulseApp.kt
+│           │               ├── ai
+│           │               │   ├── AdaptiveAiEngine.kt
+│           │               │   ├── DailyTrainerWorker.kt
+│           │               │   └── SensorMonitor.kt
+│           │               ├── data
+│           │               │   ├── AppDao.kt
+│           │               │   ├── AppDatabase.kt
+│           │               │   ├── DiagnosticJsonHelper.kt
+│           │               │   ├── DnsPresets.kt
+│           │               │   ├── Entities.kt
+│           │               │   ├── ErrorLogManager.kt
+│           │               │   └── UserPreferences.kt
+│           │               ├── network
+│           │               │   ├── AppUpdateManager.kt
+│           │               │   └── LightweightPinger.kt
+│           │               ├── service
+│           │               │   ├── BootReceiver.kt
+│           │               │   ├── PulseForegroundService.kt
+│           │               │   └── UpdateDownloadService.kt
+│           │               ├── ui
+│           │               │   ├── NetPulseViewModel.kt
+│           │               │   ├── components
+│           │               │   │   └── CommonWidgets.kt
+│           │               │   ├── screens
+│           │               │   │   ├── DashboardScreen.kt
+│           │               │   │   ├── DataTrafficScreen.kt
+│           │               │   │   ├── PatternScreen.kt
+│           │               │   │   └── SettingsScreen.kt
+│           │               │   └── theme
+│           │               │       ├── Color.kt
+│           │               │       └── Theme.kt
+│           │               └── util
+│           │                   └── LocaleManager.kt
+│           └── res
+│               ├── drawable
+│               │   ├── ic_launcher_background.xml
+│               │   ├── ic_launcher_foreground.xml
+│               │   └── ic_launcher_monochrome.xml
+│               ├── mipmap-anydpi-v26
+│               │   ├── ic_launcher.xml
+│               │   └── ic_launcher_round.xml
+│               ├── values
+│               │   ├── strings.xml
+│               │   └── themes.xml
+│               ├── values-ms
+│               │   └── strings.xml
+│               └── xml
+│                   └── file_paths.xml
 ├── build.gradle.kts
 ├── gradle
-│   └── libs.versions.toml
+│   └── wrapper
+│       └── gradle-wrapper.properties
 ├── gradle.properties
 ├── settings.gradle.kts
 └── version.json
 
-36 directories, 47 files
-====================================================================
-[TAMAT STRUKTUR FAIL PROJEK]
-====================================================================
+27 directories, 47 files
+[Nota Struktur: Ditambah PANDUAN_HANDOFF_AI.txt, util/LocaleManager.kt, dan res/values-ms/strings.xml pada Fasa 1 Dwibahasa]
 
-====================================================================
-REKOD SENARAI KERJA (WAJIB DIKEMASKINI)
-====================================================================
+================================================================================
+REKOD STATUS KERJA (PERATURAN #7)
+================================================================================
+[SUDAH DILAKSANAKAN]
+- Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
+- Jana dan kemaskini fail PANDUAN_HANDOFF_AI.txt dengan 7 peraturan tetap & struktur berkunci.
+- Semakan penuh 23 fail sumber projek (20 fail utama + 3 fail tambahan: SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt).
+- FASA 1 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa1.zip):
+  * Tambah app/src/main/java/com/muzrc/netpulseai/util/LocaleManager.kt (System / English / Melayu, English default).
+  * Kemaskini app/src/main/res/values/strings.xml (kamus penuh English untuk semua fasa).
+  * Tambah app/src/main/res/values-ms/strings.xml (kamus penuh Bahasa Melayu untuk semua fasa).
+  * Kemaskini app/src/main/java/com/muzrc/netpulseai/data/UserPreferences.kt (simpanan pilihan bahasa + labelRes).
+  * Kemaskini app/src/main/java/com/muzrc/netpulseai/NetPulseApp.kt (pembungkus locale & saluran notifikasi dwibahasa).
+  * Kemaskini app/src/main/java/com/muzrc/netpulseai/MainActivity.kt (attachBaseContext, auto-recreate tanpa loop, tab navigasi dwibahasa).
+  * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
-### 1. SUDAH DILAKSANAKAN
-- Penyediaan fail PANDUAN_HANDOFF_AI.txt dan pemetaan struktur fail projek.
+[SEDANG DILAKSANAKAN]
+- Ekstrak NetPulse-AI_Dwibahasa_Fasa1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub.
 
-### 2. SEDANG DILAKSANAKAN
-- (Tiada buat masa ini)
+[DALAM PERANCANGAN]
+- FASA 2 DWIBAHASA (Data, Enjin AI, Rangkaian & Servis):
+  * DnsPresets.kt, ErrorLogManager.kt, SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt, AdaptiveAiEngine.kt, AppUpdateManager.kt, PulseForegroundService.kt, UpdateDownloadService.kt.
+- FASA 3 DWIBAHASA (ViewModel & Skrin UI):
+  * NetPulseViewModel.kt, DashboardScreen.kt, DataTrafficScreen.kt, PatternScreen.kt, SettingsScreen.kt (tambah kad pilihan bahasa System / English / Melayu).
 
-### 3. DALAM PERANCANGAN
-- (Menunggu arahan seterusnya daripada pengguna)
+================================================================================
+ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
+================================================================================
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fasa1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Fasa 1 dwibahasa: asas bahasa System/EN/MS (English default)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

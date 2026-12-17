@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Aplikasi & Navigasi -->
+    <string name="app_name">NetPulse AI</string>
+    <string name="nav_home">Utama</string>
+    <string name="nav_ai_patterns">Corak AI</string>
+    <string name="nav_data">Data</string>
+    <string name="nav_settings">Tetapan</string>
+
+    <!-- Saluran Notifikasi -->
+    <string name="channel_pulse_name">Enjin NetPulse AI</string>
+    <string name="channel_pulse_desc">Status langsung enjin ping adaptif, suhu bateri dan mod tidur AI.</string>
+    <string name="channel_update_progress_name">Muat Turun Kemaskini</string>
+    <string name="channel_update_progress_desc">Kemajuan muat turun kemaskini APK NetPulse AI di latar belakang.</string>
+    <string name="channel_update_complete_name">Kemaskini Sedia Dipasang</string>
+    <string name="channel_update_complete_desc">Notifikasi apabila fail APK selesai dimuat turun dan disahkan SHA-256.</string>
+
+    <!-- Bahasa & Tema -->
+    <string name="lang_system">Sistem</string>
+    <string name="lang_english">English</string>
+    <string name="lang_malay">Melayu</string>
+
+    <string name="theme_system">Ikut Sistem</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="theme_light">Cerah</string>
+
+    <!-- Protokol Ping -->
+    <string name="protocol_udp_full">UDP Zero-Payload (Paling Jimat)</string>
+    <string name="protocol_tcp_full">TCP Port 53 Ringan</string>
+    <string name="protocol_udp_short">UDP Ringan</string>
+    <string name="protocol_tcp_short">TCP Port 53</string>
+
+    <!-- Kategori & Preset DNS -->
+    <string name="dns_cat_speed">Kelajuan &amp; Latency Rendah</string>
+    <string name="dns_cat_privacy">Privasi &amp; Sekatan Iklan/Malware</string>
+    <string name="dns_cat_stability">Kestabilan &amp; Laluan Sandaran</string>
+    <string name="dns_auto_failover">Auto Multi-DNS Failover</string>
+    <string name="dns_custom_format">Custom (%1$s)</string>
+
+    <string name="dns_desc_cloudflare">Nod Anycast terpantas di KL &amp; Singapura untuk elak lag.</string>
+    <string name="dns_desc_google">Paling stabil dan konsisten sebagai penanda aras talian.</string>
+    <string name="dns_desc_nextdns">Pelayan moden ringan dengan nod responsif di Asia Tenggara.</string>
+    <string name="dns_desc_gcore">Rangkaian edge berlatensi rendah di Asia Pasifik untuk waktu puncak.</string>
+    <string name="dns_desc_mullvad">Pelayan Anycast global bebas log dan laluan bersih.</string>
+    <string name="dns_desc_cloudflare_malware">Kelajuan Cloudflare dengan penapisan automatik malware &amp; phishing.</string>
+    <string name="dns_desc_quad9">Keselamatan tinggi menapis domain berbahaya dengan laluan pantas.</string>
+    <string name="dns_desc_adguard">Menyekat iklan dan penjejak; serasi untuk pengguna AdGuard.</string>
+    <string name="dns_desc_adguard_family">Sekatan iklan, penjejak dan kandungan dewasa di peringkat rangkaian.</string>
+    <string name="dns_desc_controld">Pelayan DNS moden pantas di rantau Asia Pasifik.</string>
+    <string name="dns_desc_comodo">Pelayan keselamatan klasik untuk menapis tapak web hasad.</string>
+    <string name="dns_desc_opendns">Infrastruktur rangkaian Cisco yang kukuh semasa kesesakan.</string>
+    <string name="dns_desc_cleanbrowsing">Rangkaian Anycast global yang stabil untuk sambungan konsisten.</string>
+    <string name="dns_desc_yandex">Infrastruktur pelayan besar untuk laluan sandaran antarabangsa.</string>
+    <string name="dns_desc_verisign">Pelayan teras internet berfokuskan kestabilan tanpa pengalihan.</string>
+
+    <!-- Kategori & Format Error Log -->
+    <string name="err_cat_crash">CRASH</string>
+    <string name="err_cat_network">RANGKAIAN</string>
+    <string name="err_cat_service">SERVIS</string>
+    <string name="err_cat_update">KEMASKINI</string>
+    <string name="err_cat_json">JSON</string>
+    <string name="err_cat_system">SISTEM</string>
+
+    <string name="err_unknown">Ralat tidak diketahui</string>
+    <string name="err_share_header">=== NetPulse AI Error Logs ===</string>
+    <string name="err_share_version">Versi: v%1$s (Build %2$d)</string>
+    <string name="err_share_device">Peranti: %1$s %2$s (Android SDK %3$d)</string>
+    <string name="err_share_generated">Dijana pada: %1$s</string>
+    <string name="err_share_count">Jumlah rekod: %1$d</string>
+    <string name="err_share_empty">Tiada sebarang ralat direkodkan.</string>
+    <string name="err_share_message">   Mesej: %1$s</string>
+    <string name="err_share_details">   Butiran: %1$s</string>
+
+    <!-- Sensor & Jenis Rangkaian -->
+    <string name="net_kind_none">Tiada Rangkaian</string>
+    <string name="net_kind_wifi">Wi-Fi</string>
+    <string name="net_kind_mobile">Data Mudah Alih</string>
+    <string name="net_kind_other">Lain-lain</string>
+    <string name="err_read_network_state">Gagal membaca status rangkaian</string>
+    <string name="err_read_battery_state">Gagal membaca suhu/paras bateri</string>
+
+    <!-- Diagnostik JSON & Pinger -->
+    <string name="err_json_no_valid_params">Fail JSON tidak mengandungi sebarang parameter tetapan NetPulse AI yang sah.</string>
+    <string name="err_json_not_found">Format JSON tidak ditemui.</string>
+    <string name="err_ping_all_timeout">Semua pelayan sasaran timeout.</string>
+    <string name="err_ping_udp_timeout">UDP Timeout</string>
+    <string name="err_ping_tcp_timeout">TCP Timeout</string>
+
+    <!-- Status Enjin -->
+    <string name="engine_state_stopped">Enjin Dihentikan</string>
+    <string name="engine_state_stopped_short">Berhenti</string>
+    <string name="engine_state_active_peak">Aktif Puncak (Respons Segera)</string>
+    <string name="engine_state_active_peak_short">Aktif Puncak</string>
+    <string name="engine_state_active_normal">Aktif Sederhana (Adaptif)</string>
+    <string name="engine_state_active_normal_short">Aktif Normal</string>
+    <string name="engine_state_pre_wake">Pre-Wake AI (Sedia Awal 5m)</string>
+    <string name="engine_state_pre_wake_short">Pre-Wake AI</string>
+    <string name="engine_state_wifi_relaxed">Mod Wi-Fi Jimat Tenaga</string>
+    <string name="engine_state_wifi_relaxed_short">Wi-Fi Jimat</string>
+    <string name="engine_state_zombie_recovery">Pemulihan Sambungan Beku</string>
+    <string name="engine_state_zombie_recovery_short">Pulih Talian</string>
+    <string name="engine_state_ai_sleep">Mod Tidur AI (Jimat Bateri)</string>
+    <string name="engine_state_ai_sleep_short">AI Sleep</string>
+    <string name="engine_state_doze_sleep">Tidur Doze Sistem</string>
+    <string name="engine_state_doze_sleep_short">Doze Sleep</string>
+    <string name="engine_state_thermal_pause">Pelindung Haba Aktif</string>
+    <string name="engine_state_thermal_pause_short">Thermal Pause</string>
+    <string name="engine_state_battery_eco">Mod Jimat Bateri Rendah</string>
+    <string name="engine_state_battery_eco_short">Eco Bateri</string>
+    <string name="engine_state_no_network">Tiada Sambungan Internet</string>
+    <string name="engine_state_no_network_short">Tiada Talian</string>
+
+    <!-- Keputusan Enjin AI -->
+    <string name="decision_no_network">Tiada rangkaian aktif; enjin berehat sepenuhnya.</string>
+    <string name="decision_thermal_pause">Suhu bateri %1$.1f°C melebihi had %2$.1f°C. Ping dijeda untuk sejukkan telefon.</string>
+    <string name="decision_battery_eco">Bateri %1$d%% (bawah had %2$d%%). Mod Eco aktif.</string>
+    <string name="decision_zombie_recovery">Dikesan laluan data beku (Tx naik tanpa Rx / timeout berturut). Menghantar denyutan pemulihan.</string>
+    <string name="decision_manual_mode">Mod manual aktif (AI adaptif dinyahaktifkan).</string>
+    <string name="decision_pre_wake">Waktu aktif anda dijangka bermula dalam %1$d minit. Modem dipanaskan awal.</string>
+    <string name="decision_doze_sleep">Peranti dalam Deep Doze tanpa pergerakan. Enjin tidur 100%.</string>
+    <string name="decision_ai_sleep">Blok masa ini biasanya waktu senyap/tidur. Menunggu skrin dihidupkan.</string>
+    <string name="decision_wifi_relaxed">Tersambung ke Wi-Fi; sela masa dilonggarkan ke %1$ds untuk jimat bateri.</string>
+    <string name="decision_weak_signal_note"> (isyarat 4G lemah dikesan)</string>
+    <string name="decision_active_peak">Waktu puncak aktif%1$s. Denyutan setiap %2$ds kekalkan modem bersedia.</string>
+    <string name="decision_active_normal">Aktiviti sederhana%1$s. Sela masa adaptif %2$ds.</string>
+
+    <!-- Pencapaian & Laporan Pembelajaran -->
+    <string name="milestone_24h">24 Jam</string>
+    <string name="milestone_24h_phase">Fasa Pengenalan Asas (24 Jam)</string>
+    <string name="milestone_3d">3 Hari</string>
+    <string name="milestone_3d_phase">Fasa Penyesuaian Rutin (3 Hari)</string>
+    <string name="milestone_7d">7 Hari</string>
+    <string name="milestone_7d_phase">Fasa Kitaran Mingguan (7 Hari)</string>
+    <string name="milestone_30d">30 Hari</string>
+    <string name="milestone_30d_phase">Fasa Profil Matang Sebulan (30 Hari)</string>
+
+    <string name="unit_hours_fmt">%1$.1f jam</string>
+    <string name="unit_days_fmt">%1$.1f hari</string>
+    <string name="report_locked_progress">Mengumpul data: %1$s / %2$s (%3$d%% selesai)</string>
+    <string name="report_locked_headline">Belum Cukup Tempoh untuk Analisis %1$s</string>
+    <string name="report_locked_heading">Status Pembelajaran Semasa</string>
+    <string name="report_locked_detail">AI sedang memerhati corak trafik data, skrin, dan kestabilan talian secara senyap. Rumusan %1$s akan terbuka automatik selepas cukup tempoh supaya hasil tepat dan tidak meneka.</string>
+    <string name="report_locked_action">Biarkan servis NetPulse AI aktif seperti biasa untuk lengkapkan kitaran pembelajaran.</string>
+
+    <string name="report_24h_peak_identifying">Masih mengenal pasti blok puncak</string>
+    <string name="report_24h_quiet_none">Tiada tempoh senyap panjang direkodkan</string>
+    <string name="report_24h_insight_peak_h">Waktu Puncak Dikesan</string>
+    <string name="report_24h_insight_peak_d">%1$s (aliran trafik &amp; skrin paling tinggi).</string>
+    <string name="report_24h_insight_quiet_h">Waktu Senyap / Tidur</string>
+    <string name="report_24h_insight_quiet_d">%1$s (mod AI Sleep / Doze aktif).</string>
+    <string name="report_24h_insight_net_h">Kestabilan Rangkaian</string>
+    <string name="report_24h_insight_net_d">Purata ping %1$d ms. %2$d insiden sambungan beku dipulihkan secara automatik.</string>
+    <string name="report_24h_insight_temp_h">Status Haba &amp; Bateri</string>
+    <string name="report_24h_insight_temp_d">Suhu purata %1$.1f°C (maksimum %2$.1f°C). Pelindung haba diaktifkan %3$d kali.</string>
+    <string name="report_24h_action">AI melaras sela masa ping kepada %1$ds pada waktu aktif dan menghentikan ping pada waktu senyap (%2$s).</string>
+    <string name="report_24h_progress">Lengkap 24 Jam • %1$d sampel rangkaian</string>
+    <string name="report_24h_headline">Ringkasan 24 Jam Pertama</string>
+
+    <string name="report_3d_prewake_found">Aktiviti konsisten bermula sekitar %1$s. Enjin mula bersedia awal jam %2$s (%3$d minit lebih awal).</string>
+    <string name="report_3d_prewake_refining">Corak bangun konsisten sedang diperhalusi berdasarkan 3 hari terkini.</string>
+    <string name="report_3d_insight_prewake_h">Jadual Bangun Awal (Pre-Wake)</string>
+    <string name="report_3d_insight_net_h">Profil Rangkaian 3 Hari</string>
+    <string name="report_3d_insight_net_d">%1$d%% Data Mudah Alih (purata %2$d ms) • %3$d%% Wi-Fi (purata %4$d ms).</string>
+    <string name="report_3d_insight_power_h">Kesan Penjimatan Tenaga</string>
+    <string name="report_3d_insight_power_d">AI telah menidurkan enjin selama %1$.1f jam dalam 3 hari tanpa mengganggu respons internet.</string>
+    <string name="report_3d_action">Sela masa purata ditala sekitar %1$ds pada 4G dan dilonggarkan ke %2$ds apabila bersambung ke Wi-Fi.</string>
+    <string name="report_3d_progress">Lengkap 3 Hari • %1$d hari direkodkan</string>
+    <string name="report_3d_headline">Corak Rutin 3 Hari Terkini</string>
+
+    <string name="report_7d_insufficient_samples">Belum cukup sampel</string>
+    <string name="report_7d_hotspot_found">Timeout paling kerap sekitar %1$s (kadar gagal mingguan %2$.1f%%).</string>
+    <string name="report_7d_hotspot_stable">Talian sangat stabil sepanjang minggu (kadar gagal cuma %1$.1f%%).</string>
+    <string name="report_7d_insight_days_h">Hari Bekerja vs Hujung Minggu</string>
+    <string name="report_7d_insight_days_d">Hari bekerja puncak: %1$s. Hujung minggu puncak: %2$s.</string>
+    <string name="report_7d_insight_eff_h">Kecekapan Tenaga &amp; Data</string>
+    <string name="report_7d_insight_eff_d">Enjin berada dalam mod jimat (AI Sleep/Doze) sebanyak %1$d%% masa, dengan penggunaan data ping cuma %2$.1f KB seminggu.</string>
+    <string name="report_7d_insight_issue_h">Rekod Gangguan Talian</string>
+    <string name="report_7d_rec_high_fail">Kadar timeout melebihi 5%. Disyorkan jalankan \'Uji Semua DNS\' dalam Tetapan pada waktu malam untuk pilih laluan terpantas.</string>
+    <string name="report_7d_rec_optimal">Tetapan suhu (%1$.1f°C) dan DNS semasa berada pada tahap optimum untuk kitaran mingguan anda.</string>
+    <string name="report_7d_progress">Lengkap 7 Hari • Kitaran Mingguan</string>
+    <string name="report_7d_headline">Analisis Mingguan Penuh (7 Hari)</string>
+
+    <string name="report_30d_shift_detected">Dikesan anjakan jadual aktif sebanyak %1$s%2$.1f jam pada minggu terkini (kemungkinan tukar jadual/syif). Pemberat AI (Decay Factor) telah menyesuaikan diri.</string>
+    <string name="report_30d_shift_consistent">Rutin harian kekal sangat konsisten sepanjang 30 hari tanpa anjakan besar.</string>
+    <string name="report_30d_shift_stable">Profil 30 hari stabil dan pemberat AI sentiasa mengutamakan 7 hari terkini.</string>
+    <string name="report_30d_best_hour">Masa paling lancar sekitar %1$s. </string>
+    <string name="report_30d_worst_hour">Masa paling sesak sekitar %1$s.</string>
+    <string name="report_30d_balanced">Kualiti talian seimbang sepanjang hari.</string>
+    <string name="report_30d_insight_shift_h">Pengesanan Anjakan Jadual / Syif</string>
+    <string name="report_30d_insight_quality_h">Peta Kualiti Talian Sebulan</string>
+    <string name="report_30d_insight_protect_h">Statistik Perlindungan 30 Hari</string>
+    <string name="report_30d_insight_protect_d">%1$d sambungan beku berjaya dipulihkan dan %2$d kali pelindung haba menyelamatkan telefon daripada melebihi %3$.1f°C.</string>
+    <string name="report_30d_progress">Profil Matang 30 Hari • %1$d hari direkodkan</string>
+    <string name="report_30d_headline">Profil Matang Sebulan (30 Hari)</string>
+    <string name="report_30d_action">Model AI tempatan sudah matang sepenuhnya. Anda boleh tekan \'Salin Log\' atau \'Kongsi .json\' di tab Utama untuk analisis mendalam bersama Gemini.</string>
+
+    <!-- Pengurus & Servis Kemaskini -->
+    <string name="update_err_http">Gagal semak kemaskini (HTTP %1$d).</string>
+    <string name="update_default_notes">Penambahbaikan prestasi dan kestabilan.</string>
+    <string name="update_err_incomplete_json">Maklumat version.json tidak lengkap.</string>
+    <string name="update_err_github_connect">Gagal menghubungi GitHub: %1$s</string>
+    <string name="update_err_network_generic">Ralat rangkaian</string>
+    <string name="update_err_download_http">Muat turun ditolak pelayan (HTTP %1$d).</string>
+    <string name="update_err_size_mismatch_server">Saiz fail pelayan (%1$d B) tidak sepadan dengan saiz rasmi release (%2$d B).</string>
+    <string name="update_err_size_exceeded">Muat turun dibatalkan: saiz melebihi saiz rasmi GitHub (%1$d B).</string>
+    <string name="update_err_empty_apk">Fail APK yang dimuat turun kosong.</string>
+    <string name="update_err_size_verify">Pengesahan saiz gagal! Dimuat turun: %1$d B, Sepatutnya: %2$d B.</string>
+    <string name="update_err_sha256_verify">Pengesahan SHA-256 gagal! Fail mungkin rosak semasa muat turun.</string>
+    <string name="update_err_download_generic">Ralat semasa muat turun APK</string>
+    <string name="update_err_open_installer">Gagal membuka pemasang APK</string>
+    <string name="update_err_empty_redirect">Redirect kosong dari pelayan.</string>
+    <string name="update_err_too_many_redirects">Terlalu banyak redirect semasa memuat turun.</string>
+
+    <string name="update_dl_failed_generic">Muat turun kemaskini gagal.</string>
+    <string name="notif_dl_progress_title">Memuat turun NetPulse AI v%1$s</string>
+    <string name="notif_dl_progress_sized">%1$s / %2$s (%3$d%%)</string>
+    <string name="notif_dl_progress_unknown">%1$s dimuat turun…</string>
+    <string name="notif_dl_ready_title">NetPulse AI v%1$s sedia dipasang</string>
+    <string name="notif_dl_ready_text">Disahkan (%1$s • SHA-256 sah). Ketik untuk pasang.</string>
+    <string name="notif_dl_failed_title">Muat turun NetPulse AI gagal</string>
+
+    <!-- Servis Latar Belakang Pulse -->
+    <string name="status_press_start">Tekan Mula untuk aktifkan enjin NetPulse AI.</string>
+    <string name="status_engine_stopped">Enjin NetPulse AI dihentikan.</string>
+    <string name="err_flush_snapshot_destroy">Gagal simpan baki snapshot semasa servis dihentikan</string>
+    <string name="err_ping_failed_consecutive">Ping gagal ke %1$s (%2$dx berturut)</string>
+    <string name="err_ping_details_fmt">Rangkaian=%1$s, Isyarat=%2$d, Ralat=%3$s</string>
+    <string name="err_service_loop">Ralat tidak dijangka dalam kitaran enjin</string>
+    <string name="err_register_network_cb">Gagal mendaftar pemerhati rangkaian</string>
+    <string name="notif_pulse_title">NetPulse AI • %1$s</string>
+    <string name="notif_pulse_content">Ping: %1$s • Suhu: %2$s • %3$s (%4$ds)</string>
+    <string name="notif_action_stop">Henti</string>
+
+    <!-- Mesej ViewModel & Snackbar -->
+    <string name="msg_error_logs_copied">Daftar error log telah disalin ke papan keratan.</string>
+    <string name="msg_error_logs_cleared">Semua rekod error log telah dipadam.</string>
+    <string name="msg_engine_started">Enjin NetPulse AI diaktifkan.</string>
+    <string name="msg_engine_start_failed_log">Gagal memulakan servis latar belakang</string>
+    <string name="msg_engine_start_failed">Gagal memulakan enjin: %1$s</string>
+    <string name="msg_check_system_permissions">Semak kebenaran sistem</string>
+    <string name="msg_engine_stopped">Enjin NetPulse AI dihentikan.</string>
+    <string name="msg_ping_sending">Menghantar ping ujian segera…</string>
+    <string name="msg_ping_result">Ujian ping ke %1$s: %2$d ms</string>
+    <string name="msg_ping_manual_failed_log">Ping manual gagal ke %1$s</string>
+    <string name="msg_ping_failed">Ping gagal (%1$s)</string>
+    <string name="msg_dns_updated">DNS dikemaskini: %1$s</string>
+    <string name="msg_invalid_ipv4">Format IPv4 tidak sah (contoh: 1.1.1.1 atau 192.168.8.1).</string>
+    <string name="msg_custom_dns_saved">Custom DNS disimpan: %1$s</string>
+    <string name="msg_dns_fastest">DNS terpantas sekarang: %1$s (%2$d ms)</string>
+    <string name="msg_dns_all_unreachable_log">Semua 15 pelayan DNS gagal dicapai semasa ujian benchmark</string>
+    <string name="msg_dns_all_unreachable">Tiada pelayan DNS dapat dicapai. Semak sambungan internet.</string>
+    <string name="msg_dns_benchmark_err_log">Ralat semasa menguji semua DNS</string>
+    <string name="msg_dns_benchmark_err">Ralat ujian DNS: %1$s</string>
+    <string name="msg_please_try_again">Sila cuba lagi</string>
+    <string name="msg_report_copied">Laporan AI (.json) disalin ke papan keratan! Tampal terus ke Gemini.</string>
+    <string name="chooser_share_report">Kongsi Laporan NetPulse AI</string>
+    <string name="msg_share_report_err_log">Gagal berkongsi fail laporan JSON</string>
+    <string name="msg_share_report_err">Gagal kongsi fail .json: %1$s</string>
+    <string name="msg_storage_error">Ralat storan</string>
+    <string name="default_custom_ai_profile">Profil Tersuai AI</string>
+    <string name="msg_import_success">Berjaya import profil: %1$s</string>
+    <string name="msg_import_failed_log">Format profil JSON tidak sah</string>
+    <string name="msg_import_failed">Gagal import JSON: %1$s</string>
+    <string name="msg_invalid_format">Format tidak sah</string>
+    <string name="msg_ai_memory_reset">Memori pembelajaran AI telah diset semula.</string>
+    <string name="msg_update_available">Versi baharu v%1$s tersedia!</string>
+    <string name="msg_update_up_to_date">Aplikasi sudah versi terkini (v%1$s).</string>
+    <string name="msg_update_dl_started">Muat turun latar belakang bermula (kekal jalan walaupun skrin padam).</string>
+    <string name="msg_update_dl_start_err_log">Gagal memulakan servis muat turun kemaskini</string>
+    <string name="msg_update_dl_start_err">Gagal mulakan muat turun: %1$s</string>
+    <string name="msg_service_error">Ralat servis</string>
+    <string name="msg_apk_not_found_log">Fail APK yang disahkan tidak ditemui dalam cache</string>
+    <string name="msg_apk_not_found">Fail APK tidak ditemui dalam cache. Sila muat turun semula.</string>
+    <string name="msg_allow_unknown_sources">Sila benarkan \'Pasang apl tidak diketahui\' untuk NetPulse AI terlebih dahulu.</string>
+    <string name="msg_open_installer_failed">Gagal membuka pemasang APK sistem.</string>
+    <string name="msg_language_updated">Bahasa dikemaskini.</string>
+
+    <!-- Skrin Utama (Dashboard) -->
+    <string name="perm_banner_title">Lengkapkan Kebenaran Latar Belakang</string>
+    <string name="perm_banner_desc">Supaya servis AI, notifikasi status dan muat turun kemaskini tidak dimatikan sistem.</string>
+    <string name="perm_notif_missing">Notifikasi belum dibenarkan</string>
+    <string name="perm_battery_restricted">Pengoptimuman bateri masih menyekat app</string>
+    <string name="btn_allow">Benar</string>
+    <string name="badge_ai_adaptive">AI Adaptif</string>
+    <string name="badge_manual">Manual</string>
+    <string name="label_ping_interval">Sela Ping</string>
+    <string name="btn_stop_engine">Hentikan Enjin</string>
+    <string name="btn_start_engine">Mula NetPulse AI</string>
+    <string name="cd_ping_now">Ping Sekarang</string>
+    <string name="card_battery_temp">Suhu Bateri</string>
+    <string name="sub_temp_limit">Had: %1$.1f°C</string>
+    <string name="card_battery">Bateri</string>
+    <string name="sub_charging">Sedang Dicas</string>
+    <string name="sub_eco_limit">Had Eco: %1$d%%</string>
+    <string name="card_network">Rangkaian</string>
+    <string name="sub_signal_bars">Isyarat: %1$d/4 bar</string>
+    <string name="sub_active_pings">Aktif: %1$d ping</string>
+    <string name="card_session_ping_data">Data Ping Sesi</string>
+    <string name="sub_zombie_recoveries">Pulih beku: %1$dx</string>
+    <string name="card_recent_latency">Graf Latency Terkini</string>
+    <string name="label_logs_recorded">%1$d log direkod</string>
+    <string name="latency_legend">Hijau ≤55ms • Biru ≤120ms • Kuning ≤220ms • Merah Timeout/Tinggi</string>
+    <string name="card_ai_tuning_title">Penalaan AI (Tanpa API Key)</string>
+    <string name="label_active_profile">Profil aktif: %1$s</string>
+    <string name="card_ai_tuning_desc">Eksport laporan corak .json untuk dianalisis oleh Gemini, kemudian import semula fail tetapan yang ditala terus ke dalam app.</string>
+    <string name="btn_copy_log">Salin Log</string>
+    <string name="btn_share_json">Kongsi .json</string>
+    <string name="btn_import_profile">Import Profil JSON Hasil Analisis AI</string>
+    <string name="dialog_import_title">Import Profil AI (.json)</string>
+    <string name="dialog_import_desc">Tampal blok JSON tetapan yang dijana oleh Gemini di bawah untuk melaras DNS, had suhu, dan sela masa ping secara automatik.</string>
+    <string name="dialog_import_label">Tampal JSON di sini</string>
+    <string name="btn_apply">Terapkan</string>
+    <string name="btn_cancel">Batal</string>
+
+    <!-- Skrin Trafik Data -->
+    <string name="traffic_title">Penggunaan Data &amp; Sensor Trafik</string>
+    <string name="traffic_subtitle">Perbandingan telus data keseluruhan peranti yang dibaca AI berbanding data ping NetPulse AI sendiri.</string>
+    <string name="range_today">Hari Ini</string>
+    <string name="range_7d">7 Hari</string>
+    <string name="range_30d">30 Hari</string>
+    <string name="card_device_total">Keseluruhan Peranti</string>
+    <string name="card_app_own">NetPulse AI Sendiri</string>
+    <string name="sub_pings_sent">%1$d ping dihantar</string>
+    <string name="card_mobile_data">Data Mudah Alih</string>
+    <string name="sub_mobile_pattern">Digunakan untuk corak 4G</string>
+    <string name="card_wifi_data">Data Wi-Fi</string>
+    <string name="sub_wifi_pattern">Digunakan untuk corak Wi-Fi</string>
+    <string name="card_quota_ratio">Nisbah Kuota Ping NetPulse AI</string>
+    <string name="card_quota_desc">Sesi aktif semasa: %1$s (%2$d ping). Setiap paket UDP hanya ~90 bait untuk memastikan modem sentiasa sedia tanpa membazir kuota.</string>
+    <string name="section_daily_history">Sejarah Harian</string>
+    <string name="traffic_empty">Belum ada rekod trafik harian. Aktifkan enjin NetPulse AI di tab Utama untuk mula merekod penggunaan data secara automatik.</string>
+    <string name="label_ping_count_short">%1$d ping</string>
+    <string name="label_device_overall">Peranti Keseluruhan</string>
+    <string name="label_netpulse_ping">Ping NetPulse AI</string>
+
+    <!-- Skrin Corak AI -->
+    <string name="pattern_title">Apa Yang AI Sudah Belajar</string>
+    <string name="pattern_subtitle">Pilih tempoh untuk lihat rumusan dinamik berdasarkan 6 sensor &amp; corak data sebenar anda.</string>
+    <string name="badge_ai_confidence">AI %1$d%%</string>
+    <string name="heatmap_title">Peta Haba 24 Jam (96 Blok)</string>
+    <string name="heatmap_subtitle">Setiap petak = 15 minit • %1$d hari direkod</string>
+    <string name="chip_weekday">Hari Bekerja</string>
+    <string name="chip_weekend">Hujung Minggu</string>
+    <string name="legend_peak">Puncak</string>
+    <string name="legend_moderate">Sederhana</string>
+    <string name="legend_ai_sleep">Tidur AI</string>
+    <string name="legend_no_data">Tiada Data</string>
+    <string name="btn_reset_ai_memory">Set Semula Memori Pembelajaran AI</string>
+    <string name="dialog_reset_title">Set Semula Memori AI?</string>
+    <string name="dialog_reset_desc">Semua corak 96 blok masa, log ping, dan rekod pembelajaran 24 jam–30 hari akan dipadam supaya AI belajar semula dari awal.</string>
+    <string name="btn_yes_reset">Ya, Set Semula</string>
+
+    <!-- Skrin Tetapan -->
+    <string name="settings_language_title">Bahasa Aplikasi</string>
+    <string name="settings_language_subtitle">Asal ialah English. Tukar bila-bila masa antara Sistem, English, atau Melayu.</string>
+    <string name="settings_theme_title">Tema Paparan</string>
+    <string name="settings_perm_title">Kebenaran Latar Belakang &amp; Sistem</string>
+    <string name="settings_perm_all_ok">Semua kebenaran utama telah lengkap.</string>
+    <string name="settings_perm_needed">Pastikan semua aktif supaya servis 24/7 tidak dihentikan sistem.</string>
+    <string name="perm_notif_title">Notifikasi Status &amp; Kemaskini</string>
+    <string name="perm_notif_granted_sub">Dibenarkan — status enjin &amp; kemajuan muat turun dipaparkan.</string>
+    <string name="perm_notif_denied_sub">Belum dibenarkan — perlu untuk servis latar belakang &amp; notifikasi APK.</string>
+    <string name="btn_settings">Tetapan</string>
+    <string name="perm_battery_title">Abaikan Pengoptimuman Bateri</string>
+    <string name="perm_battery_granted_sub">Tanpa sekatan — enjin kekal stabil semasa skrin padam.</string>
+    <string name="perm_battery_denied_sub">Disekat sistem — benarkan supaya Android tidak membunuh servis.</string>
+    <string name="btn_check">Semak</string>
+    <string name="perm_install_title">Pasang Kemaskini APK</string>
+    <string name="perm_install_granted_sub">Dibenarkan — kemaskini GitHub boleh dipasang terus.</string>
+    <string name="perm_install_denied_sub">Belum dibenarkan — perlu untuk pasang fail APK baharu dari app.</string>
+    <string name="btn_open_app_info">Buka App Info (Auto-Launch &amp; Latar Belakang)</string>
+
+    <string name="settings_update_title">Kemaskini Aplikasi (GitHub)</string>
+    <string name="settings_current_version">Versi semasa: v%1$s (Build %2$d)</string>
+    <string name="update_downloading_fmt">Memuat turun v%1$s (%2$d%%) — kekal jalan walaupun skrin padam</string>
+    <string name="update_verifying_fmt">Mengesahkan saiz sebenar &amp; SHA-256 untuk v%1$s…</string>
+    <string name="update_ready_fmt">v%1$s disahkan (%2$s • SHA-256 sah)</string>
+    <string name="btn_install_update_now">Pasang Kemaskini Sekarang</string>
+    <string name="btn_retry_check">Cuba Semak Semula</string>
+    <string name="btn_check_update_now">Semak Kemaskini Sekarang</string>
+    <string name="update_checking">Menyemak version.json di GitHub…</string>
+    <string name="update_uptodate_fmt">Versi v%1$s adalah versi paling terkini.</string>
+    <string name="btn_recheck">Semak Semula</string>
+    <string name="update_available_fmt">Versi Baharu Tersedia: v%1$s (%2$s)</string>
+    <string name="update_official_size">Saiz rasmi</string>
+    <string name="update_release_date">Tarikh keluaran: %1$s</string>
+    <string name="btn_download_install">Muat Turun &amp; Pasang v%1$s</string>
+    <string name="btn_try_again">Cuba Lagi</string>
+
+    <string name="settings_dns_title">Pelayan DNS Sasaran</string>
+    <string name="settings_dns_active">Aktif: %1$s</string>
+    <string name="btn_testing_dns">Menguji semua 15 pelayan DNS…</string>
+    <string name="btn_test_all_dns">Uji Semua DNS (Cari Paling Laju)</string>
+    <string name="dns_auto_title">Auto Multi-DNS Failover (Disyorkan)</string>
+    <string name="dns_auto_sub">1.1.1.1 → 8.8.8.8 → 9.9.9.9 (bertukar automatik jika timeout)</string>
+    <string name="dns_hide_list">Sembunyikan Senarai 15 Pelayan DNS</string>
+    <string name="dns_show_list">Lihat Semua 15 Pelayan DNS</string>
+    <string name="dns_sorted_fastest">Disusun mengikut latency terpantas di rangkaian anda sekarang:</string>
+    <string name="dns_timeout">Timeout</string>
+    <string name="dns_custom_label">Custom IPv4 / Gateway Router Sendiri</string>
+    <string name="dns_custom_hint">Contoh: 192.168.8.1</string>
+    <string name="cd_save_ip">Simpan IP</string>
+
+    <string name="settings_guard_title">Pelindung Haba, Bateri &amp; AI</string>
+    <string name="switch_ai_adaptive_title">Enjin AI Adaptif Pintar</string>
+    <string name="switch_ai_adaptive_sub">Laraskan sela ping &amp; mod tidur automatik mengikut 6 sensor.</string>
+    <string name="switch_auto_boot_title">Mula Automatik Selepas Restart</string>
+    <string name="switch_auto_boot_sub">Sambung semula servis secara senyap apabila telefon dihidupkan.</string>
+    <string name="label_ping_protocol">Protokol Paket Ping</string>
+    <string name="slider_max_temp">Had Suhu Pelindung Haba</string>
+    <string name="slider_min_battery">Had Minimum Mod Eco Bateri</string>
+    <string name="slider_peak_interval">Sela Ping Waktu Puncak (4G)</string>
+    <string name="unit_seconds_fmt">%1$d saat</string>
+
+    <string name="settings_error_log_title">Daftar Error Log</string>
+    <string name="settings_error_log_sub">Merekod crash, ralat rangkaian, servis &amp; kemaskini (had 100 rekod).</string>
+    <string name="badge_errors_count">%1$d ralat</string>
+    <string name="label_latest_error">Terkini (%1$s): [%2$s] %3$s</string>
+    <string name="btn_view_logs">Lihat Log (%1$d)</string>
+    <string name="btn_copy">Salin</string>
+    <string name="dialog_error_log_title">Daftar Error Log (%1$d)</string>
+    <string name="error_log_clean">Bersih! Tiada sebarang ralat direkodkan setakat ini.</string>
+    <string name="btn_delete">Padam</string>
+    <string name="btn_copy_all">Salin Semua</string>
+    <string name="btn_close">Tutup</string>
+    <string name="error_log_tap_details">Ketik untuk lihat butiran teknikal…</string>
+
+    <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
+    <string name="about_developer">Dibangunkan oleh Musa Bin Sarudin (%1$s)</string>
+</resources>

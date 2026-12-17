@@ -4,11 +4,13 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.res.Configuration
 import com.muzrc.netpulseai.ai.DailyTrainerWorker
 import com.muzrc.netpulseai.data.AppDatabase
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.AppUpdateManager
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,8 +24,13 @@ class NetPulseApp : Application() {
     val preferencesRepository: UserPreferencesRepository by lazy { UserPreferencesRepository(this) }
     val updateManager: AppUpdateManager by lazy { AppUpdateManager(this) }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleManager.wrapContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        LocaleManager.init(this)
         ErrorLogManager.installCrashHandler(this)
         createNotificationChannels()
         DailyTrainerWorker.schedule(this)
@@ -32,15 +39,25 @@ class NetPulseApp : Application() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        createNotificationChannels()
+    }
+
+    fun refreshNotificationChannels() {
+        createNotificationChannels()
+    }
+
     private fun createNotificationChannels() {
+        val locCtx = LocaleManager.localizedContext(this)
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val pulseChannel = NotificationChannel(
             CHANNEL_PULSE_SERVICE,
-            "Enjin NetPulse AI",
+            locCtx.getString(R.string.channel_pulse_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Status langsung enjin ping adaptif, suhu bateri dan mod tidur AI."
+            description = locCtx.getString(R.string.channel_pulse_desc)
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
@@ -49,10 +66,10 @@ class NetPulseApp : Application() {
 
         val updateProgressChannel = NotificationChannel(
             CHANNEL_UPDATE_PROGRESS,
-            "Muat Turun Kemaskini",
+            locCtx.getString(R.string.channel_update_progress_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Kemajuan muat turun kemaskini APK NetPulse AI di latar belakang."
+            description = locCtx.getString(R.string.channel_update_progress_desc)
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
@@ -61,10 +78,10 @@ class NetPulseApp : Application() {
 
         val updateDoneChannel = NotificationChannel(
             CHANNEL_UPDATE_COMPLETE,
-            "Kemaskini Sedia Dipasang",
+            locCtx.getString(R.string.channel_update_complete_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Notifikasi apabila fail APK selesai dimuat turun dan disahkan SHA-256."
+            description = locCtx.getString(R.string.channel_update_complete_desc)
             setShowBadge(true)
         }
 

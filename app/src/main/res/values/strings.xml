@@ -1,4 +1,430 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App & Navigation -->
     <string name="app_name">NetPulse AI</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_ai_patterns">AI Patterns</string>
+    <string name="nav_data">Data</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_pulse_name">NetPulse AI Engine</string>
+    <string name="channel_pulse_desc">Live status of adaptive ping engine, battery temperature, and AI sleep mode.</string>
+    <string name="channel_update_progress_name">Update Downloads</string>
+    <string name="channel_update_progress_desc">Background download progress for NetPulse AI APK updates.</string>
+    <string name="channel_update_complete_name">Update Ready to Install</string>
+    <string name="channel_update_complete_desc">Notification when APK download completes and passes SHA-256 verification.</string>
+
+    <!-- Languages & Themes -->
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_malay">Melayu</string>
+
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+
+    <!-- Ping Protocols -->
+    <string name="protocol_udp_full">UDP Zero-Payload (Most Efficient)</string>
+    <string name="protocol_tcp_full">Lightweight TCP Port 53</string>
+    <string name="protocol_udp_short">Light UDP</string>
+    <string name="protocol_tcp_short">TCP Port 53</string>
+
+    <!-- DNS Categories & Presets -->
+    <string name="dns_cat_speed">Speed &amp; Low Latency</string>
+    <string name="dns_cat_privacy">Privacy &amp; Ad/Malware Blocking</string>
+    <string name="dns_cat_stability">Stability &amp; Backup Routes</string>
+    <string name="dns_auto_failover">Auto Multi-DNS Failover</string>
+    <string name="dns_custom_format">Custom (%1$s)</string>
+
+    <string name="dns_desc_cloudflare">Fastest Anycast nodes in KL &amp; Singapore to minimize lag.</string>
+    <string name="dns_desc_google">Most stable and consistent global benchmark server.</string>
+    <string name="dns_desc_nextdns">Modern lightweight resolver with responsive Southeast Asia nodes.</string>
+    <string name="dns_desc_gcore">Low-latency Asia Pacific edge network for peak hours.</string>
+    <string name="dns_desc_mullvad">No-log global Anycast resolver with clean routing.</string>
+    <string name="dns_desc_cloudflare_malware">Cloudflare speed with automatic malware &amp; phishing filtering.</string>
+    <string name="dns_desc_quad9">High security blocking malicious domains with fast routing.</string>
+    <string name="dns_desc_adguard">Blocks ads and trackers; ideal for AdGuard users.</string>
+    <string name="dns_desc_adguard_family">Network-level blocking of ads, trackers, and adult content.</string>
+    <string name="dns_desc_controld">Fast modern DNS resolver in the Asia Pacific region.</string>
+    <string name="dns_desc_comodo">Classic security resolver filtering malicious websites.</string>
+    <string name="dns_desc_opendns">Reliable Cisco network infrastructure during congestion.</string>
+    <string name="dns_desc_cleanbrowsing">Stable global Anycast network for consistent connections.</string>
+    <string name="dns_desc_yandex">Large server infrastructure for international backup routing.</string>
+    <string name="dns_desc_verisign">Stability-focused core internet resolver with no redirection.</string>
+
+    <!-- Error Log Categories & Formatting -->
+    <string name="err_cat_crash">CRASH</string>
+    <string name="err_cat_network">NETWORK</string>
+    <string name="err_cat_service">SERVICE</string>
+    <string name="err_cat_update">UPDATE</string>
+    <string name="err_cat_json">JSON</string>
+    <string name="err_cat_system">SYSTEM</string>
+
+    <string name="err_unknown">Unknown error</string>
+    <string name="err_share_header">=== NetPulse AI Error Logs ===</string>
+    <string name="err_share_version">Version: v%1$s (Build %2$d)</string>
+    <string name="err_share_device">Device: %1$s %2$s (Android SDK %3$d)</string>
+    <string name="err_share_generated">Generated at: %1$s</string>
+    <string name="err_share_count">Total records: %1$d</string>
+    <string name="err_share_empty">No errors recorded.</string>
+    <string name="err_share_message">   Message: %1$s</string>
+    <string name="err_share_details">   Details: %1$s</string>
+
+    <!-- Sensor & Network Kinds -->
+    <string name="net_kind_none">No Network</string>
+    <string name="net_kind_wifi">Wi-Fi</string>
+    <string name="net_kind_mobile">Mobile Data</string>
+    <string name="net_kind_other">Other</string>
+    <string name="err_read_network_state">Failed to read network status</string>
+    <string name="err_read_battery_state">Failed to read battery temperature/level</string>
+
+    <!-- Diagnostic JSON & Pinger -->
+    <string name="err_json_no_valid_params">JSON file does not contain any valid NetPulse AI settings.</string>
+    <string name="err_json_not_found">JSON format not found.</string>
+    <string name="err_ping_all_timeout">All target servers timed out.</string>
+    <string name="err_ping_udp_timeout">UDP Timeout</string>
+    <string name="err_ping_tcp_timeout">TCP Timeout</string>
+
+    <!-- Engine States -->
+    <string name="engine_state_stopped">Engine Stopped</string>
+    <string name="engine_state_stopped_short">Stopped</string>
+    <string name="engine_state_active_peak">Peak Active (Instant Response)</string>
+    <string name="engine_state_active_peak_short">Peak Active</string>
+    <string name="engine_state_active_normal">Moderate Active (Adaptive)</string>
+    <string name="engine_state_active_normal_short">Active Normal</string>
+    <string name="engine_state_pre_wake">AI Pre-Wake (5m Early Ready)</string>
+    <string name="engine_state_pre_wake_short">AI Pre-Wake</string>
+    <string name="engine_state_wifi_relaxed">Wi-Fi Power Saver Mode</string>
+    <string name="engine_state_wifi_relaxed_short">Wi-Fi Saver</string>
+    <string name="engine_state_zombie_recovery">Stalled Connection Recovery</string>
+    <string name="engine_state_zombie_recovery_short">Recovering</string>
+    <string name="engine_state_ai_sleep">AI Sleep Mode (Battery Saver)</string>
+    <string name="engine_state_ai_sleep_short">AI Sleep</string>
+    <string name="engine_state_doze_sleep">System Doze Sleep</string>
+    <string name="engine_state_doze_sleep_short">Doze Sleep</string>
+    <string name="engine_state_thermal_pause">Thermal Guard Active</string>
+    <string name="engine_state_thermal_pause_short">Thermal Pause</string>
+    <string name="engine_state_battery_eco">Low Battery Eco Mode</string>
+    <string name="engine_state_battery_eco_short">Battery Eco</string>
+    <string name="engine_state_no_network">No Internet Connection</string>
+    <string name="engine_state_no_network_short">No Network</string>
+
+    <!-- AI Engine Decisions -->
+    <string name="decision_no_network">No active network; engine is completely idle.</string>
+    <string name="decision_thermal_pause">Battery temp %1$.1f°C exceeds %2$.1f°C limit. Pinging paused to cool down.</string>
+    <string name="decision_battery_eco">Battery at %1$d%% (below %2$d%% limit). Eco Mode active.</string>
+    <string name="decision_zombie_recovery">Stalled data path detected (Tx rising without Rx / consecutive timeouts). Sending recovery pulse.</string>
+    <string name="decision_manual_mode">Manual mode active (Adaptive AI disabled).</string>
+    <string name="decision_pre_wake">Your active window is predicted in %1$d min. Pre-warming modem early.</string>
+    <string name="decision_doze_sleep">Device in Deep Doze with no activity. Engine is 100% asleep.</string>
+    <string name="decision_ai_sleep">This time block is usually quiet/sleep. Waiting for screen wake.</string>
+    <string name="decision_wifi_relaxed">Connected to Wi-Fi; interval relaxed to %1$ds to save battery.</string>
+    <string name="decision_weak_signal_note"> (weak 4G signal detected)</string>
+    <string name="decision_active_peak">Active peak window%1$s. Pulsing every %2$ds to keep modem ready.</string>
+    <string name="decision_active_normal">Moderate activity%1$s. Adaptive interval %2$ds.</string>
+
+    <!-- Learning Milestones & Reports -->
+    <string name="milestone_24h">24 Hours</string>
+    <string name="milestone_24h_phase">Baseline Learning Phase (24 Hours)</string>
+    <string name="milestone_3d">3 Days</string>
+    <string name="milestone_3d_phase">Routine Adaptation Phase (3 Days)</string>
+    <string name="milestone_7d">7 Days</string>
+    <string name="milestone_7d_phase">Weekly Cycle Phase (7 Days)</string>
+    <string name="milestone_30d">30 Days</string>
+    <string name="milestone_30d_phase">Mature Monthly Profile Phase (30 Days)</string>
+
+    <string name="unit_hours_fmt">%1$.1f hrs</string>
+    <string name="unit_days_fmt">%1$.1f days</string>
+    <string name="report_locked_progress">Collecting data: %1$s / %2$s (%3$d%% done)</string>
+    <string name="report_locked_headline">Not Enough Time for %1$s Analysis</string>
+    <string name="report_locked_heading">Current Learning Status</string>
+    <string name="report_locked_detail">AI is quietly observing your traffic patterns, screen state, and connection stability. The %1$s summary unlocks automatically once enough time elapses for accurate, non-guessed insights.</string>
+    <string name="report_locked_action">Keep the NetPulse AI service running normally to complete the learning cycle.</string>
+
+    <string name="report_24h_peak_identifying">Still identifying peak blocks</string>
+    <string name="report_24h_quiet_none">No long quiet periods recorded</string>
+    <string name="report_24h_insight_peak_h">Detected Peak Hours</string>
+    <string name="report_24h_insight_peak_d">%1$s (highest traffic &amp; screen activity).</string>
+    <string name="report_24h_insight_quiet_h">Quiet / Sleep Hours</string>
+    <string name="report_24h_insight_quiet_d">%1$s (AI Sleep / Doze mode active).</string>
+    <string name="report_24h_insight_net_h">Network Stability</string>
+    <string name="report_24h_insight_net_d">Average ping %1$d ms. %2$d stalled connection incidents auto-recovered.</string>
+    <string name="report_24h_insight_temp_h">Thermal &amp; Battery Status</string>
+    <string name="report_24h_insight_temp_d">Avg temp %1$.1f°C (max %2$.1f°C). Thermal guard triggered %3$d times.</string>
+    <string name="report_24h_action">AI tuned ping interval to %1$ds during active hours and paused pings during quiet hours (%2$s).</string>
+    <string name="report_24h_progress">24 Hours Complete • %1$d network samples</string>
+    <string name="report_24h_headline">First 24-Hour Summary</string>
+
+    <string name="report_3d_prewake_found">Consistent activity starts around %1$s. Engine pre-warms at %2$s (%3$d min early).</string>
+    <string name="report_3d_prewake_refining">Consistent wake-up pattern is being refined from the last 3 days.</string>
+    <string name="report_3d_insight_prewake_h">Early Wake Schedule (Pre-Wake)</string>
+    <string name="report_3d_insight_net_h">3-Day Network Profile</string>
+    <string name="report_3d_insight_net_d">%1$d%% Mobile Data (avg %2$d ms) • %3$d%% Wi-Fi (avg %4$d ms).</string>
+    <string name="report_3d_insight_power_h">Power Saving Impact</string>
+    <string name="report_3d_insight_power_d">AI put the engine to sleep for %1$.1f hours over 3 days without hurting responsiveness.</string>
+    <string name="report_3d_action">Average interval tuned around %1$ds on 4G and relaxed to %2$ds on Wi-Fi.</string>
+    <string name="report_3d_progress">3 Days Complete • %1$d days recorded</string>
+    <string name="report_3d_headline">Last 3-Day Routine Pattern</string>
+
+    <string name="report_7d_insufficient_samples">Not enough samples yet</string>
+    <string name="report_7d_hotspot_found">Most frequent timeouts around %1$s (weekly failure rate %2$.1f%%).</string>
+    <string name="report_7d_hotspot_stable">Connection stayed very stable all week (failure rate only %1$.1f%%).</string>
+    <string name="report_7d_insight_days_h">Weekdays vs Weekends</string>
+    <string name="report_7d_insight_days_d">Weekday peak: %1$s. Weekend peak: %2$s.</string>
+    <string name="report_7d_insight_eff_h">Power &amp; Data Efficiency</string>
+    <string name="report_7d_insight_eff_d">Engine spent %1$d%% of time in power-saving mode (AI Sleep/Doze), using only %2$.1f KB of ping data per week.</string>
+    <string name="report_7d_insight_issue_h">Connection Disruption Log</string>
+    <string name="report_7d_rec_high_fail">Timeout rate exceeds 5%. Run \'Test All DNS\' in Settings during evening hours to pick the fastest route.</string>
+    <string name="report_7d_rec_optimal">Current thermal limit (%1$.1f°C) and DNS settings are optimal for your weekly cycle.</string>
+    <string name="report_7d_progress">7 Days Complete • Weekly Cycle</string>
+    <string name="report_7d_headline">Full Weekly Analysis (7 Days)</string>
+
+    <string name="report_30d_shift_detected">Detected an active schedule shift of %1$s%2$.1f hours in the past week (possible shift/routine change). AI Decay Factor has adapted.</string>
+    <string name="report_30d_shift_consistent">Daily routine stayed highly consistent across 30 days with no major shifts.</string>
+    <string name="report_30d_shift_stable">30-day profile is stable and AI weighting prioritizes the latest 7 days.</string>
+    <string name="report_30d_best_hour">Smoothest period around %1$s. </string>
+    <string name="report_30d_worst_hour">Most congested period around %1$s.</string>
+    <string name="report_30d_balanced">Line quality remained balanced throughout the day.</string>
+    <string name="report_30d_insight_shift_h">Schedule / Shift Change Detection</string>
+    <string name="report_30d_insight_quality_h">Monthly Connection Quality Map</string>
+    <string name="report_30d_insight_protect_h">30-Day Protection Stats</string>
+    <string name="report_30d_insight_protect_d">%1$d stalled connections recovered and thermal guard protected your phone %2$d times from exceeding %3$.1f°C.</string>
+    <string name="report_30d_progress">Mature 30-Day Profile • %1$d days recorded</string>
+    <string name="report_30d_headline">Mature Monthly Profile (30 Days)</string>
+    <string name="report_30d_action">On-device AI model is fully mature. Tap \'Copy Log\' or \'Share .json\' in the Home tab for deep tuning with Gemini.</string>
+
+    <!-- App Update Manager & Service -->
+    <string name="update_err_http">Failed to check updates (HTTP %1$d).</string>
+    <string name="update_default_notes">Performance and stability improvements.</string>
+    <string name="update_err_incomplete_json">Incomplete version.json metadata.</string>
+    <string name="update_err_github_connect">Failed to reach GitHub: %1$s</string>
+    <string name="update_err_network_generic">Network error</string>
+    <string name="update_err_download_http">Server rejected download (HTTP %1$d).</string>
+    <string name="update_err_size_mismatch_server">Server file size (%1$d B) does not match official release size (%2$d B).</string>
+    <string name="update_err_size_exceeded">Download aborted: size exceeded official GitHub size (%1$d B).</string>
+    <string name="update_err_empty_apk">Downloaded APK file is empty.</string>
+    <string name="update_err_size_verify">Size verification failed! Downloaded: %1$d B, Expected: %2$d B.</string>
+    <string name="update_err_sha256_verify">SHA-256 verification failed! File may be corrupted during download.</string>
+    <string name="update_err_download_generic">Error while downloading APK</string>
+    <string name="update_err_open_installer">Failed to open APK installer</string>
+    <string name="update_err_empty_redirect">Empty redirect from server.</string>
+    <string name="update_err_too_many_redirects">Too many redirects while downloading.</string>
+
+    <string name="update_dl_failed_generic">Update download failed.</string>
+    <string name="notif_dl_progress_title">Downloading NetPulse AI v%1$s</string>
+    <string name="notif_dl_progress_sized">%1$s / %2$s (%3$d%%)</string>
+    <string name="notif_dl_progress_unknown">%1$s downloaded…</string>
+    <string name="notif_dl_ready_title">NetPulse AI v%1$s ready to install</string>
+    <string name="notif_dl_ready_text">Verified (%1$s • SHA-256 valid). Tap to install.</string>
+    <string name="notif_dl_failed_title">NetPulse AI download failed</string>
+
+    <!-- Pulse Foreground Service -->
+    <string name="status_press_start">Tap Start to activate NetPulse AI engine.</string>
+    <string name="status_engine_stopped">NetPulse AI engine stopped.</string>
+    <string name="err_flush_snapshot_destroy">Failed to save remaining snapshot when stopping service</string>
+    <string name="err_ping_failed_consecutive">Ping failed to %1$s (%2$dx consecutive)</string>
+    <string name="err_ping_details_fmt">Network=%1$s, Signal=%2$d, Error=%3$s</string>
+    <string name="err_service_loop">Unexpected error in engine loop</string>
+    <string name="err_register_network_cb">Failed to register network observer</string>
+    <string name="notif_pulse_title">NetPulse AI • %1$s</string>
+    <string name="notif_pulse_content">Ping: %1$s • Temp: %2$s • %3$s (%4$ds)</string>
+    <string name="notif_action_stop">Stop</string>
+
+    <!-- ViewModel Snackbar & Messages -->
+    <string name="msg_error_logs_copied">Error logs copied to clipboard.</string>
+    <string name="msg_error_logs_cleared">All error log records cleared.</string>
+    <string name="msg_engine_started">NetPulse AI engine activated.</string>
+    <string name="msg_engine_start_failed_log">Failed to start background service</string>
+    <string name="msg_engine_start_failed">Failed to start engine: %1$s</string>
+    <string name="msg_check_system_permissions">Check system permissions</string>
+    <string name="msg_engine_stopped">NetPulse AI engine stopped.</string>
+    <string name="msg_ping_sending">Sending instant test ping…</string>
+    <string name="msg_ping_result">Ping test to %1$s: %2$d ms</string>
+    <string name="msg_ping_manual_failed_log">Manual ping failed to %1$s</string>
+    <string name="msg_ping_failed">Ping failed (%1$s)</string>
+    <string name="msg_dns_updated">DNS updated: %1$s</string>
+    <string name="msg_invalid_ipv4">Invalid IPv4 format (e.g. 1.1.1.1 or 192.168.8.1).</string>
+    <string name="msg_custom_dns_saved">Custom DNS saved: %1$s</string>
+    <string name="msg_dns_fastest">Fastest DNS right now: %1$s (%2$d ms)</string>
+    <string name="msg_dns_all_unreachable_log">All 15 DNS servers unreachable during benchmark</string>
+    <string name="msg_dns_all_unreachable">No DNS server reachable. Check internet connection.</string>
+    <string name="msg_dns_benchmark_err_log">Error while benchmarking all DNS servers</string>
+    <string name="msg_dns_benchmark_err">DNS test error: %1$s</string>
+    <string name="msg_please_try_again">Please try again</string>
+    <string name="msg_report_copied">AI Report (.json) copied to clipboard! Paste directly into Gemini.</string>
+    <string name="chooser_share_report">Share NetPulse AI Report</string>
+    <string name="msg_share_report_err_log">Failed to share JSON report file</string>
+    <string name="msg_share_report_err">Failed to share .json file: %1$s</string>
+    <string name="msg_storage_error">Storage error</string>
+    <string name="default_custom_ai_profile">Custom AI Profile</string>
+    <string name="msg_import_success">Profile imported: %1$s</string>
+    <string name="msg_import_failed_log">Invalid JSON profile format</string>
+    <string name="msg_import_failed">Failed to import JSON: %1$s</string>
+    <string name="msg_invalid_format">Invalid format</string>
+    <string name="msg_ai_memory_reset">AI learning memory has been reset.</string>
+    <string name="msg_update_available">New version v%1$s available!</string>
+    <string name="msg_update_up_to_date">App is already up to date (v%1$s).</string>
+    <string name="msg_update_dl_started">Background download started (continues even with screen off).</string>
+    <string name="msg_update_dl_start_err_log">Failed to start update download service</string>
+    <string name="msg_update_dl_start_err">Failed to start download: %1$s</string>
+    <string name="msg_service_error">Service error</string>
+    <string name="msg_apk_not_found_log">Verified APK file not found in cache</string>
+    <string name="msg_apk_not_found">APK file not found in cache. Please download again.</string>
+    <string name="msg_allow_unknown_sources">Please allow \'Install unknown apps\' for NetPulse AI first.</string>
+    <string name="msg_open_installer_failed">Failed to open system APK installer.</string>
+    <string name="msg_language_updated">Language updated.</string>
+
+    <!-- Dashboard Screen -->
+    <string name="perm_banner_title">Complete Background Permissions</string>
+    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren\'t killed by the system.</string>
+    <string name="perm_notif_missing">Notifications not allowed yet</string>
+    <string name="perm_battery_restricted">Battery optimization still restricts app</string>
+    <string name="btn_allow">Allow</string>
+    <string name="badge_ai_adaptive">Adaptive AI</string>
+    <string name="badge_manual">Manual</string>
+    <string name="label_ping_interval">Ping Interval</string>
+    <string name="btn_stop_engine">Stop Engine</string>
+    <string name="btn_start_engine">Start NetPulse AI</string>
+    <string name="cd_ping_now">Ping Now</string>
+    <string name="card_battery_temp">Battery Temp</string>
+    <string name="sub_temp_limit">Limit: %1$.1f°C</string>
+    <string name="card_battery">Battery</string>
+    <string name="sub_charging">Charging</string>
+    <string name="sub_eco_limit">Eco Limit: %1$d%%</string>
+    <string name="card_network">Network</string>
+    <string name="sub_signal_bars">Signal: %1$d/4 bars</string>
+    <string name="sub_active_pings">Active: %1$d pings</string>
+    <string name="card_session_ping_data">Session Ping Data</string>
+    <string name="sub_zombie_recoveries">Stall recovery: %1$dx</string>
+    <string name="card_recent_latency">Recent Latency Graph</string>
+    <string name="label_logs_recorded">%1$d logs recorded</string>
+    <string name="latency_legend">Green ≤55ms • Blue ≤120ms • Amber ≤220ms • Red Timeout/High</string>
+    <string name="card_ai_tuning_title">AI Tuning (No API Key)</string>
+    <string name="label_active_profile">Active profile: %1$s</string>
+    <string name="card_ai_tuning_desc">Export a .json pattern report for Gemini to analyze, then import the tuned settings straight back into the app.</string>
+    <string name="btn_copy_log">Copy Log</string>
+    <string name="btn_share_json">Share .json</string>
+    <string name="btn_import_profile">Import AI-Tuned JSON Profile</string>
+    <string name="dialog_import_title">Import AI Profile (.json)</string>
+    <string name="dialog_import_desc">Paste the settings JSON generated by Gemini below to auto-tune DNS, thermal limits, and ping intervals.</string>
+    <string name="dialog_import_label">Paste JSON here</string>
+    <string name="btn_apply">Apply</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- Data Traffic Screen -->
+    <string name="traffic_title">Data Usage &amp; Traffic Sensor</string>
+    <string name="traffic_subtitle">Transparent comparison between total device traffic observed by AI and NetPulse AI\'s own ping data.</string>
+    <string name="range_today">Today</string>
+    <string name="range_7d">7 Days</string>
+    <string name="range_30d">30 Days</string>
+    <string name="card_device_total">Total Device</string>
+    <string name="card_app_own">NetPulse AI Own</string>
+    <string name="sub_pings_sent">%1$d pings sent</string>
+    <string name="card_mobile_data">Mobile Data</string>
+    <string name="sub_mobile_pattern">Used for 4G pattern</string>
+    <string name="card_wifi_data">Wi-Fi Data</string>
+    <string name="sub_wifi_pattern">Used for Wi-Fi pattern</string>
+    <string name="card_quota_ratio">NetPulse AI Ping Quota Share</string>
+    <string name="card_quota_desc">Current active session: %1$s (%2$d pings). Each UDP packet is only ~90 bytes to keep the modem ready without wasting data.</string>
+    <string name="section_daily_history">Daily History</string>
+    <string name="traffic_empty">No daily traffic records yet. Activate the NetPulse AI engine in the Home tab to start logging automatically.</string>
+    <string name="label_ping_count_short">%1$d pings</string>
+    <string name="label_device_overall">Device Total</string>
+    <string name="label_netpulse_ping">NetPulse AI Ping</string>
+
+    <!-- Pattern Screen -->
+    <string name="pattern_title">What AI Has Learned</string>
+    <string name="pattern_subtitle">Select a timeframe to view dynamic insights based on 6 sensors &amp; your actual data patterns.</string>
+    <string name="badge_ai_confidence">AI %1$d%%</string>
+    <string name="heatmap_title">24-Hour Heatmap (96 Blocks)</string>
+    <string name="heatmap_subtitle">Each cell = 15 min • %1$d days recorded</string>
+    <string name="chip_weekday">Weekdays</string>
+    <string name="chip_weekend">Weekends</string>
+    <string name="legend_peak">Peak</string>
+    <string name="legend_moderate">Moderate</string>
+    <string name="legend_ai_sleep">AI Sleep</string>
+    <string name="legend_no_data">No Data</string>
+    <string name="btn_reset_ai_memory">Reset AI Learning Memory</string>
+    <string name="dialog_reset_title">Reset AI Memory?</string>
+    <string name="dialog_reset_desc">All 96-block patterns, ping logs, and 24h–30d learning records will be deleted so AI learns fresh from scratch.</string>
+    <string name="btn_yes_reset">Yes, Reset</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_language_title">App Language</string>
+    <string name="settings_language_subtitle">Default is English. Switch anytime between System, English, or Malay.</string>
+    <string name="settings_theme_title">Display Theme</string>
+    <string name="settings_perm_title">Background &amp; System Permissions</string>
+    <string name="settings_perm_all_ok">All essential permissions are granted.</string>
+    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn\'t stopped by the system.</string>
+    <string name="perm_notif_title">Status &amp; Update Notifications</string>
+    <string name="perm_notif_granted_sub">Allowed — engine status &amp; download progress are shown.</string>
+    <string name="perm_notif_denied_sub">Not allowed — required for background service &amp; APK alerts.</string>
+    <string name="btn_settings">Settings</string>
+    <string name="perm_battery_title">Ignore Battery Optimization</string>
+    <string name="perm_battery_granted_sub">Unrestricted — engine stays stable when screen is off.</string>
+    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn\'t kill the service.</string>
+    <string name="btn_check">Check</string>
+    <string name="perm_install_title">Install APK Updates</string>
+    <string name="perm_install_granted_sub">Allowed — GitHub updates can be installed directly.</string>
+    <string name="perm_install_denied_sub">Not allowed — needed to install new APK files from the app.</string>
+    <string name="btn_open_app_info">Open App Info (Auto-Launch &amp; Background)</string>
+
+    <string name="settings_update_title">App Updates (GitHub)</string>
+    <string name="settings_current_version">Current version: v%1$s (Build %2$d)</string>
+    <string name="update_downloading_fmt">Downloading v%1$s (%2$d%%) — continues even with screen off</string>
+    <string name="update_verifying_fmt">Verifying actual size &amp; SHA-256 for v%1$s…</string>
+    <string name="update_ready_fmt">v%1$s verified (%2$s • SHA-256 valid)</string>
+    <string name="btn_install_update_now">Install Update Now</string>
+    <string name="btn_retry_check">Check Again</string>
+    <string name="btn_check_update_now">Check for Updates Now</string>
+    <string name="update_checking">Checking version.json on GitHub…</string>
+    <string name="update_uptodate_fmt">Version v%1$s is the latest version.</string>
+    <string name="btn_recheck">Re-check</string>
+    <string name="update_available_fmt">New Version Available: v%1$s (%2$s)</string>
+    <string name="update_official_size">Official size</string>
+    <string name="update_release_date">Release date: %1$s</string>
+    <string name="btn_download_install">Download &amp; Install v%1$s</string>
+    <string name="btn_try_again">Try Again</string>
+
+    <string name="settings_dns_title">Target DNS Server</string>
+    <string name="settings_dns_active">Active: %1$s</string>
+    <string name="btn_testing_dns">Testing all 15 DNS servers…</string>
+    <string name="btn_test_all_dns">Test All DNS (Find Fastest)</string>
+    <string name="dns_auto_title">Auto Multi-DNS Failover (Recommended)</string>
+    <string name="dns_auto_sub">1.1.1.1 → 8.8.8.8 → 9.9.9.9 (auto-switches on timeout)</string>
+    <string name="dns_hide_list">Hide 15 DNS Servers List</string>
+    <string name="dns_show_list">View All 15 DNS Servers</string>
+    <string name="dns_sorted_fastest">Sorted by lowest latency on your current network:</string>
+    <string name="dns_timeout">Timeout</string>
+    <string name="dns_custom_label">Custom IPv4 / Router Gateway</string>
+    <string name="dns_custom_hint">Example: 192.168.8.1</string>
+    <string name="cd_save_ip">Save IP</string>
+
+    <string name="settings_guard_title">Thermal, Battery &amp; AI Guard</string>
+    <string name="switch_ai_adaptive_title">Smart Adaptive AI Engine</string>
+    <string name="switch_ai_adaptive_sub">Automatically tunes ping interval &amp; sleep mode using 6 sensors.</string>
+    <string name="switch_auto_boot_title">Auto-Start After Restart</string>
+    <string name="switch_auto_boot_sub">Silently resumes service when your phone restarts.</string>
+    <string name="label_ping_protocol">Ping Packet Protocol</string>
+    <string name="slider_max_temp">Thermal Guard Temperature Limit</string>
+    <string name="slider_min_battery">Battery Eco Mode Minimum Limit</string>
+    <string name="slider_peak_interval">Peak Ping Interval (4G)</string>
+    <string name="unit_seconds_fmt">%1$d sec</string>
+
+    <string name="settings_error_log_title">Error Log Registry</string>
+    <string name="settings_error_log_sub">Records crashes, network, service &amp; update errors (max 100 entries).</string>
+    <string name="badge_errors_count">%1$d errors</string>
+    <string name="label_latest_error">Latest (%1$s): [%2$s] %3$s</string>
+    <string name="btn_view_logs">View Logs (%1$d)</string>
+    <string name="btn_copy">Copy</string>
+    <string name="dialog_error_log_title">Error Log Registry (%1$d)</string>
+    <string name="error_log_clean">Clean! No errors recorded so far.</string>
+    <string name="btn_delete">Clear</string>
+    <string name="btn_copy_all">Copy All</string>
+    <string name="btn_close">Close</string>
+    <string name="error_log_tap_details">Tap to view technical details…</string>
+
+    <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
+    <string name="about_developer">Developed by Musa Bin Sarudin (%1$s)</string>
 </resources>

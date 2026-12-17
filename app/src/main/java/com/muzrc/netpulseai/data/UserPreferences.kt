@@ -1,6 +1,7 @@
 package com.muzrc.netpulseai.data
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -11,6 +12,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.util.AppLanguage
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -21,19 +25,38 @@ private val Context.netPulseDataStore: DataStore<Preferences> by preferencesData
     name = "netpulse_ai_preferences"
 )
 
-enum class AppThemeMode(val key: String, val label: String) {
-    SYSTEM("system", "Ikut Sistem"),
-    DARK("dark", "Gelap"),
-    LIGHT("light", "Cerah");
+enum class AppThemeMode(
+    val key: String,
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    SYSTEM("system", "System", R.string.theme_system),
+    DARK("dark", "Dark", R.string.theme_dark),
+    LIGHT("light", "Light", R.string.theme_light);
 
     companion object {
         fun fromKey(key: String?): AppThemeMode = entries.firstOrNull { it.key == key } ?: SYSTEM
     }
 }
 
-enum class PingProtocol(val key: String, val label: String) {
-    UDP_LIGHTWEIGHT("udp", "UDP Zero-Payload (Paling Jimat)"),
-    TCP_SYN("tcp", "TCP Port 53 Ringan");
+enum class PingProtocol(
+    val key: String,
+    val label: String,
+    @StringRes val labelRes: Int,
+    @StringRes val shortLabelRes: Int
+) {
+    UDP_LIGHTWEIGHT(
+        "udp",
+        "UDP Zero-Payload (Most Efficient)",
+        R.string.protocol_udp_full,
+        R.string.protocol_udp_short
+    ),
+    TCP_SYN(
+        "tcp",
+        "Lightweight TCP Port 53",
+        R.string.protocol_tcp_full,
+        R.string.protocol_tcp_short
+    );
 
     companion object {
         fun fromKey(key: String?): PingProtocol = entries.firstOrNull { it.key == key } ?: UDP_LIGHTWEIGHT
@@ -41,6 +64,7 @@ enum class PingProtocol(val key: String, val label: String) {
 }
 
 data class NetPulseSettings(
+    val appLanguage: AppLanguage = AppLanguage.ENGLISH,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val isServiceEnabled: Boolean = false,
     val autoStartOnBoot: Boolean = true,
@@ -61,6 +85,7 @@ data class NetPulseSettings(
 class UserPreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
         val AUTO_START_BOOT = booleanPreferencesKey("auto_start_boot")
@@ -87,7 +112,9 @@ class UserPreferencesRepository(private val context: Context) {
             }
         }
         .map { prefs ->
+            val savedLangKey = prefs[Keys.APP_LANGUAGE] ?: LocaleManager.getSavedLanguage(context).key
             NetPulseSettings(
+                appLanguage = AppLanguage.fromKey(savedLangKey),
                 themeMode = AppThemeMode.fromKey(prefs[Keys.THEME_MODE]),
                 isServiceEnabled = prefs[Keys.SERVICE_ENABLED] ?: false,
                 autoStartOnBoot = prefs[Keys.AUTO_START_BOOT] ?: true,
@@ -115,6 +142,11 @@ class UserPreferencesRepository(private val context: Context) {
                 prefs[Keys.FIRST_LAUNCH_TS] = nowMillis
             }
         }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        LocaleManager.setLanguage(context, language)
+        context.netPulseDataStore.edit { it[Keys.APP_LANGUAGE] = language.key }
     }
 
     suspend fun setThemeMode(mode: AppThemeMode) {
