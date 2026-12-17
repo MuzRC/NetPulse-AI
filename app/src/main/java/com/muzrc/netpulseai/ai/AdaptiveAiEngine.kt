@@ -219,7 +219,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 nextDelaySeconds = 90,
                 reason = locString(
                     R.string.decision_thermal_pause,
-                    "Battery temp %1$.1f°C exceeds %2$.1f°C limit. Pinging paused to cool down.",
+                    "Battery temp %.1f°C exceeds %.1f°C limit. Pinging paused to cool down.",
                     sensor.batteryTempC,
                     settings.maxTempCelsius
                 ),
@@ -235,7 +235,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 nextDelaySeconds = 120,
                 reason = locString(
                     R.string.decision_battery_eco,
-                    "Battery at %1$d%% (below %2$d%% limit). Eco Mode active.",
+                    "Battery at %d%% (below %d%% limit). Eco Mode active.",
                     sensor.batteryPercent,
                     settings.minBatteryPercent
                 ),
@@ -298,7 +298,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 nextDelaySeconds = interval,
                 reason = locString(
                     R.string.decision_pre_wake,
-                    "Your active window is predicted in %1$d min. Pre-warming modem early.",
+                    "Your active window is predicted in %d min. Pre-warming modem early.",
                     minutesToNextBucket
                 ),
                 bucketScore = nextScore
@@ -352,7 +352,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 nextDelaySeconds = finalWifi,
                 reason = locString(
                     R.string.decision_wifi_relaxed,
-                    "Connected to Wi-Fi; interval relaxed to %1$ds to save battery.",
+                    "Connected to Wi-Fi; interval relaxed to %ds to save battery.",
                     finalWifi
                 ),
                 bucketScore = currentScore
@@ -385,14 +385,14 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             reason = if (isPeakState) {
                 locString(
                     R.string.decision_active_peak,
-                    "Active peak window%1$s. Pulsing every %2$ds to keep modem ready.",
+                    "Active peak window%s. Pulsing every %ds to keep modem ready.",
                     signalNote,
                     finalInterval
                 )
             } else {
                 locString(
                     R.string.decision_active_normal,
-                    "Moderate activity%1$s. Adaptive interval %2$ds.",
+                    "Moderate activity%s. Adaptive interval %ds.",
                     signalNote,
                     finalInterval
                 )
@@ -601,9 +601,9 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
         if (!hasEnoughData) {
             val elapsedFormatted = if (elapsedHours < 24.0) {
-                locString(R.string.unit_hours_fmt, "%1$.1f hrs", elapsedHours)
+                locString(R.string.unit_hours_fmt, "%.1f hrs", elapsedHours)
             } else {
-                locString(R.string.unit_days_fmt, "%1$.1f days", elapsedHours / 24.0)
+                locString(R.string.unit_days_fmt, "%.1f days", elapsedHours / 24.0)
             }
             val targetLabel = locString(milestone.labelRes, milestone.label)
             val pct = (progress * 100f).roundToInt()
@@ -614,14 +614,14 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 progressFraction = progress,
                 progressSummary = locString(
                     R.string.report_locked_progress,
-                    "Collecting data: %1$s / %2$s (%3$d%% done)",
+                    "Collecting data: %s / %s (%d%% done)",
                     elapsedFormatted,
                     targetLabel,
                     pct
                 ),
                 headline = locString(
                     R.string.report_locked_headline,
-                    "Not Enough Time for %1$s Analysis",
+                    "Not Enough Time for %s Analysis",
                     targetLabel
                 ),
                 confidencePercent = (pct * 0.6f).roundToInt().coerceAtMost(50),
@@ -630,7 +630,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                         heading = locString(R.string.report_locked_heading, "Current Learning Status"),
                         detail = locString(
                             R.string.report_locked_detail,
-                            "AI is quietly observing your traffic patterns, screen state, and connection stability. The %1$s summary unlocks automatically once enough time elapses for accurate, non-guessed insights.",
+                            "AI is quietly observing your traffic patterns, screen state, and connection stability. The %s summary unlocks automatically once enough time elapses for accurate, non-guessed insights.",
                             targetLabel
                         )
                     )
@@ -687,17 +687,17 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         val items = listOf(
             LearningInsightItem(
                 locString(R.string.report_24h_insight_peak_h, "Detected Peak Hours"),
-                locString(R.string.report_24h_insight_peak_d, "%1$s (highest traffic & screen activity).", peakText)
+                locString(R.string.report_24h_insight_peak_d, "%s (highest traffic & screen activity).", peakText)
             ),
             LearningInsightItem(
                 locString(R.string.report_24h_insight_quiet_h, "Quiet / Sleep Hours"),
-                locString(R.string.report_24h_insight_quiet_d, "%1$s (AI Sleep / Doze mode active).", quietText)
+                locString(R.string.report_24h_insight_quiet_d, "%s (AI Sleep / Doze mode active).", quietText)
             ),
             LearningInsightItem(
                 locString(R.string.report_24h_insight_net_h, "Network Stability"),
                 locString(
                     R.string.report_24h_insight_net_d,
-                    "Average ping %1$d ms. %2$d stalled connection incidents auto-recovered.",
+                    "Average ping %d ms. %d stalled connection incidents auto-recovered.",
                     avgPing,
                     zombieCount
                 )
@@ -706,7 +706,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_24h_insight_temp_h, "Thermal & Battery Status"),
                 locString(
                     R.string.report_24h_insight_temp_d,
-                    "Avg temp %1$.1f°C (max %2$.1f°C). Thermal guard triggered %3$d times.",
+                    "Avg temp %.1f°C (max %.1f°C). Thermal guard triggered %d times.",
                     avgTemp,
                     maxTemp,
                     thermalCount
@@ -716,7 +716,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
         val action = locString(
             R.string.report_24h_action,
-            "AI tuned ping interval to %1$ds during active hours and paused pings during quiet hours (%2$s).",
+            "AI tuned ping interval to %ds during active hours and paused pings during quiet hours (%s).",
             settings.peakIntervalSec,
             quietText
         )
@@ -727,7 +727,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             progressFraction = 1f,
             progressSummary = locString(
                 R.string.report_24h_progress,
-                "24 Hours Complete • %1$d network samples",
+                "24 Hours Complete • %d network samples",
                 logs24h.size
             ),
             headline = locString(R.string.report_24h_headline, "First 24-Hour Summary"),
@@ -762,7 +762,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             val wakeStr = String.format(Locale.US, "%02d:%02d", wakeMin / 60, wakeMin % 60)
             locString(
                 R.string.report_3d_prewake_found,
-                "Consistent activity starts around %1$s. Engine pre-warms at %2$s (%3$d min early).",
+                "Consistent activity starts around %s. Engine pre-warms at %s (%d min early).",
                 DiagnosticJsonHelper.formatBucketTime(pStart),
                 wakeStr,
                 settings.preWakeMinutes
@@ -785,7 +785,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_3d_insight_net_h, "3-Day Network Profile"),
                 locString(
                     R.string.report_3d_insight_net_d,
-                    "%1$d%% Mobile Data (avg %2$d ms) • %3$d%% Wi-Fi (avg %4$d ms).",
+                    "%d%% Mobile Data (avg %d ms) • %d%% Wi-Fi (avg %d ms).",
                     mobilePct,
                     mobileAvgMs,
                     wifiPct,
@@ -796,7 +796,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_3d_insight_power_h, "Power Saving Impact"),
                 locString(
                     R.string.report_3d_insight_power_d,
-                    "AI put the engine to sleep for %1$.1f hours over 3 days without hurting responsiveness.",
+                    "AI put the engine to sleep for %.1f hours over 3 days without hurting responsiveness.",
                     totalSleepHours
                 )
             )
@@ -804,7 +804,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
 
         val action = locString(
             R.string.report_3d_action,
-            "Average interval tuned around %1$ds on 4G and relaxed to %2$ds on Wi-Fi.",
+            "Average interval tuned around %ds on 4G and relaxed to %ds on Wi-Fi.",
             avgInterval,
             settings.wifiRelaxedIntervalSec
         )
@@ -815,7 +815,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             progressFraction = 1f,
             progressSummary = locString(
                 R.string.report_3d_progress,
-                "3 Days Complete • %1$d days recorded",
+                "3 Days Complete • %d days recorded",
                 snapshots.size
             ),
             headline = locString(R.string.report_3d_headline, "Last 3-Day Routine Pattern"),
@@ -858,14 +858,14 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         val hotspotText = if (worstHotspot != null) {
             locString(
                 R.string.report_7d_hotspot_found,
-                "Most frequent timeouts around %1$s (weekly failure rate %2$.1f%%).",
+                "Most frequent timeouts around %s (weekly failure rate %.1f%%).",
                 DiagnosticJsonHelper.formatBucketTime(worstHotspot.bucketIndex),
                 failRate
             )
         } else {
             locString(
                 R.string.report_7d_hotspot_stable,
-                "Connection stayed very stable all week (failure rate only %1$.1f%%).",
+                "Connection stayed very stable all week (failure rate only %.1f%%).",
                 failRate
             )
         }
@@ -875,7 +875,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_7d_insight_days_h, "Weekdays vs Weekends"),
                 locString(
                     R.string.report_7d_insight_days_d,
-                    "Weekday peak: %1$s. Weekend peak: %2$s.",
+                    "Weekday peak: %s. Weekend peak: %s.",
                     wdLabel,
                     weLabel
                 )
@@ -884,7 +884,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_7d_insight_eff_h, "Power & Data Efficiency"),
                 locString(
                     R.string.report_7d_insight_eff_d,
-                    "Engine spent %1$d%% of time in power-saving mode (AI Sleep/Doze), using only %2$.1f KB of ping data per week.",
+                    "Engine spent %d%% of time in power-saving mode (AI Sleep/Doze), using only %.1f KB of ping data per week.",
                     sleepRatio,
                     pingKb7d
                 )
@@ -903,7 +903,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
         } else {
             locString(
                 R.string.report_7d_rec_optimal,
-                "Current thermal limit (%1$.1f°C) and DNS settings are optimal for your weekly cycle.",
+                "Current thermal limit (%.1f°C) and DNS settings are optimal for your weekly cycle.",
                 settings.maxTempCelsius
             )
         }
@@ -936,7 +936,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 val sign = if (diffHours > 0) "+" else ""
                 locString(
                     R.string.report_30d_shift_detected,
-                    "Detected an active schedule shift of %1$s%2$.1f hours in the past week (possible shift/routine change). AI Decay Factor has adapted.",
+                    "Detected an active schedule shift of %s%.1f hours in the past week (possible shift/routine change). AI Decay Factor has adapted.",
                     sign,
                     diffHours
                 )
@@ -964,7 +964,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 append(
                     locString(
                         R.string.report_30d_best_hour,
-                        "Smoothest period around %1$s.",
+                        "Smoothest period around %s.",
                         bestStr
                     ).trimEnd()
                 )
@@ -975,7 +975,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 append(
                     locString(
                         R.string.report_30d_worst_hour,
-                        "Most congested period around %1$s.",
+                        "Most congested period around %s.",
                         worstStr
                     )
                 )
@@ -1005,7 +1005,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
                 locString(R.string.report_30d_insight_protect_h, "30-Day Protection Stats"),
                 locString(
                     R.string.report_30d_insight_protect_d,
-                    "%1$d stalled connections recovered and thermal guard protected your phone %2$d times from exceeding %3$.1f°C.",
+                    "%d stalled connections recovered and thermal guard protected your phone %d times from exceeding %.1f°C.",
                     totalZombies,
                     totalThermal,
                     settings.maxTempCelsius
@@ -1019,7 +1019,7 @@ class AdaptiveAiEngine(private val context: Context? = null) {
             progressFraction = 1f,
             progressSummary = locString(
                 R.string.report_30d_progress,
-                "Mature 30-Day Profile • %1$d days recorded",
+                "Mature 30-Day Profile • %d days recorded",
                 snapshots.size
             ),
             headline = locString(R.string.report_30d_headline, "Mature Monthly Profile (30 Days)"),

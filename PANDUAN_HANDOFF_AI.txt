@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Tampalan Pembaikan Build Fasa 2 Siap)
+Kemaskini Terakhir: 2026-12-17 (Tampalan Pembaikan Build #2 - AdaptiveAiEngine Siap)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -93,7 +93,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 └── version.json
 
 27 directories, 47 files
-[Nota Struktur: Tiada fail baharu ditambah; tampalan pembaikan hanya membaiki 2 fail sedia ada + kemaskini PANDUAN_HANDOFF_AI.txt]
+[Nota Struktur: Tiada fail baharu ditambah; tampalan pembaikan #2 hanya membaiki AdaptiveAiEngine.kt + kemaskini PANDUAN_HANDOFF_AI.txt]
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -109,13 +109,14 @@ REKOD STATUS KERJA (PERATURAN #7)
   * Kemaskini DnsPresets.kt, ErrorLogManager.kt, SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt, AdaptiveAiEngine.kt, AppUpdateManager.kt, PulseForegroundService.kt, UpdateDownloadService.kt, PANDUAN_HANDOFF_AI.txt.
 - FASA 3 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa3.zip):
   * Kemaskini NetPulseViewModel.kt, DashboardScreen.kt, DataTrafficScreen.kt, PatternScreen.kt, SettingsScreen.kt (kad pemilih bahasa System/EN/MS), PANDUAN_HANDOFF_AI.txt.
-- TAMPALAN PEMBAIKAN BUILD (SIAP - NetPulse-AI_Dwibahasa_Fix1.zip):
-  * Baiki aksara baris baharu (\n) dalam string semakan SHA-256 pada app/src/main/java/com/muzrc/netpulseai/network/AppUpdateManager.kt (baris 232).
-  * Baiki aksara escape regex IPv4 (\\d dan \\.) pada app/src/main/java/com/muzrc/netpulseai/data/DnsPresets.kt (baris 177).
+- TAMPALAN PEMBAIKAN BUILD #1 (SIAP - NetPulse-AI_Dwibahasa_Fix1.zip):
+  * Baiki aksara baris baharu dalam string semakan SHA-256 pada AppUpdateManager.kt dan regex IPv4 pada DnsPresets.kt (lepas :app:kspReleaseKotlin).
+- TAMPALAN PEMBAIKAN BUILD #2 (SIAP - NetPulse-AI_Dwibahasa_Fix2.zip):
+  * Baiki semua 54 pemegang tempat berposisi (%1$s, %1$d, %1$.1f, dsb.) dalam string fallback locString pada app/src/main/java/com/muzrc/netpulseai/ai/AdaptiveAiEngine.kt kepada format standard tanpa tanda '$' (%s, %d, %.1f) supaya tidak ditafsir sebagai template pembolehubah Kotlin.
   * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Dwibahasa_Fix1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk jalankan semula binaan APK di GitHub Actions.
+- Ekstrak NetPulse-AI_Dwibahasa_Fix2.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk jalankan semula binaan APK di GitHub Actions.
 
 [DALAM PERANCANGAN]
 - Semakan ujian APK hasil binaan GitHub Actions (pasang & uji bahasa default English serta pertukaran System / English / Melayu).
@@ -124,4 +125,4 @@ REKOD STATUS KERJA (PERATURAN #7)
 ================================================================================
 ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fix1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki ralat escape string AppUpdateManager & regex IPv4 DnsPresets") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fix2.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki format fallback string AdaptiveAiEngine (buang konflik template Kotlin)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
