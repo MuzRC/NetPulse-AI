@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
@@ -148,9 +149,208 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. App Language Selector (System / English / Melayu — Default English)
+        // ============================================================
+        // SECTION 1: ENGINE & NETWORK (Most frequently used controls)
+        // ============================================================
+        item {
+            SettingsSectionHeader(title = stringResource(R.string.settings_sec_engine))
+        }
+
+        // 1A. Target DNS Server (9 Curated MY/SG & Backup Routes + 5-IP Auto Failover)
+        item {
+            val activeDnsName = DnsPresets.displayNameFor(context, settings.selectedDnsId, settings.customDnsIp)
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Dns, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_dns_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_dns_active, activeDnsName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.dns_ping_only_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            expandDnsList = true
+                            viewModel.runDnsBenchmark()
+                        },
+                        enabled = !isBenchmarking,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (isBenchmarking) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.btn_testing_dns))
+                        } else {
+                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.btn_test_all_dns))
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Auto Multi-DNS Failover (5 MY/SG IPs)
+                    DnsOptionRow(
+                        title = stringResource(R.string.dns_auto_title),
+                        subtitle = stringResource(R.string.dns_auto_sub),
+                        latencyBadge = null,
+                        isTimeout = false,
+                        selected = settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID,
+                        onClick = { viewModel.setSelectedDns(DnsPresets.AUTO_FAILOVER_ID) }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+
+                    // Toggle 9 Curated DNS List
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { expandDnsList = !expandDnsList }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (expandDnsList) R.string.dns_hide_list else R.string.dns_show_list
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Icon(
+                            imageVector = if (expandDnsList) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    if (expandDnsList) {
+                        val orderedPresets = if (benchmarkResults.isNotEmpty()) {
+                            benchmarkResults.map { it.preset }
+                        } else {
+                            DnsPresets.allPresets
+                        }
+
+                        if (benchmarkResults.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.dns_sorted_fastest),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StatusActiveGreen,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                            orderedPresets.forEach { preset ->
+                                val bench = benchmarkLatencyById[preset.id]
+                                val isTimeout = bench != null && !bench.reachable
+                                val badge = when {
+                                    bench == null -> null
+                                    bench.reachable -> "${bench.latencyMs} ms"
+                                    else -> stringResource(R.string.dns_timeout)
+                                }
+                                DnsOptionRow(
+                                    title = "${preset.name} (${preset.primaryIp})",
+                                    subtitle = stringResource(preset.descriptionRes),
+                                    latencyBadge = badge,
+                                    isTimeout = isTimeout,
+                                    selected = settings.selectedDnsId == preset.id,
+                                    onClick = { viewModel.setSelectedDns(preset.id) }
+                                )
+                            }
+                        } else {
+                            DnsCategory.entries.forEach { category ->
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(category.labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                DnsPresets.allPresets
+                                    .filter { it.category == category }
+                                    .forEach { preset ->
+                                        DnsOptionRow(
+                                            title = "${preset.name} (${preset.primaryIp})",
+                                            subtitle = stringResource(preset.descriptionRes),
+                                            latencyBadge = null,
+                                            isTimeout = false,
+                                            selected = settings.selectedDnsId == preset.id,
+                                            onClick = { viewModel.setSelectedDns(preset.id) }
+                                        )
+                                    }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+
+                    // Custom IPv4 Field
+                    Text(
+                        text = stringResource(R.string.dns_custom_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = customIpInput,
+                            onValueChange = { customIpInput = it },
+                            placeholder = { Text(stringResource(R.string.dns_custom_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = { viewModel.saveCustomDnsIp(customIpInput) },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.cd_save_ip))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1B. Thermal, Battery, Protocol & AI Guardrails
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -158,105 +358,132 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_language_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_language_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.settings_guard_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppLanguage.entries.forEach { lang ->
-                            FilterChip(
-                                selected = settings.appLanguage == lang,
-                                onClick = { viewModel.setAppLanguage(lang) },
-                                leadingIcon = if (settings.appLanguage == lang) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null,
-                                label = {
-                                    Text(
-                                        text = stringResource(lang.labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
 
-        // 2. Display Theme 3 Modes (System / Dark / Light)
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_theme_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_ai_adaptive_title),
+                        subtitle = stringResource(R.string.switch_ai_adaptive_sub),
+                        checked = settings.aiAdaptiveEnabled,
+                        onCheckedChange = { viewModel.setAiAdaptiveEnabled(it) }
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppThemeMode.entries.forEach { mode ->
-                            val icon = when (mode) {
-                                AppThemeMode.SYSTEM -> Icons.Rounded.PhoneAndroid
-                                AppThemeMode.DARK -> Icons.Rounded.DarkMode
-                                AppThemeMode.LIGHT -> Icons.Rounded.LightMode
-                            }
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_auto_boot_title),
+                        subtitle = stringResource(R.string.switch_auto_boot_sub),
+                        checked = settings.autoStartOnBoot,
+                        onCheckedChange = { viewModel.setAutoStartOnBoot(it) }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    )
+
+                    // Ping Protocol
+                    Text(
+                        text = stringResource(R.string.label_ping_protocol),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PingProtocol.entries.forEach { proto ->
                             FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                leadingIcon = {
-                                    Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
+                                selected = settings.pingProtocol == proto,
+                                onClick = { viewModel.setPingProtocol(proto) },
                                 label = {
                                     Text(
-                                        text = stringResource(mode.labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = stringResource(proto.shortLabelRes),
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 },
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Max Temperature Limit
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.slider_max_temp), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = String.format(Locale.US, "%.1f°C", settings.maxTempCelsius),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = settings.maxTempCelsius,
+                        onValueChange = { viewModel.setMaxTempCelsius((it * 2f).roundToInt() / 2f) },
+                        valueRange = 36.0f..44.0f,
+                        steps = 15
+                    )
+
+                    // Min Battery Limit
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.slider_min_battery), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "${settings.minBatteryPercent}%",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = settings.minBatteryPercent.toFloat(),
+                        onValueChange = { viewModel.setMinBatteryPercent(it.roundToInt()) },
+                        valueRange = 10f..40f,
+                        steps = 5
+                    )
+
+                    // Peak Ping Interval
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.slider_peak_interval), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = stringResource(R.string.unit_seconds_fmt, settings.peakIntervalSec),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = settings.peakIntervalSec.toFloat(),
+                        onValueChange = {
+                            viewModel.setIntervals(
+                                peakSec = it.roundToInt(),
+                                normalSec = settings.normalIntervalSec,
+                                wifiSec = settings.wifiRelaxedIntervalSec
+                            )
+                        },
+                        valueRange = 12f..40f
+                    )
                 }
             }
         }
 
-        // 3. Background, Notification & App Info Permissions
+        // ============================================================
+        // SECTION 2: SYSTEM & PERMISSIONS
+        // ============================================================
+        item {
+            SettingsSectionHeader(title = stringResource(R.string.settings_sec_system))
+        }
+
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -376,7 +603,131 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 4. Manual App Updates (Background Download + Size & SHA-256 Verification)
+        // ============================================================
+        // SECTION 3: APPEARANCE & LANGUAGE (Compact combined card)
+        // ============================================================
+        item {
+            SettingsSectionHeader(title = stringResource(R.string.settings_sec_appearance))
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Display Theme
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_theme_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            val icon = when (mode) {
+                                AppThemeMode.SYSTEM -> Icons.Rounded.PhoneAndroid
+                                AppThemeMode.DARK -> Icons.Rounded.DarkMode
+                                AppThemeMode.LIGHT -> Icons.Rounded.LightMode
+                            }
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { viewModel.setThemeMode(mode) },
+                                leadingIcon = {
+                                    Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(mode.labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+
+                    // App Language
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_language_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_language_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            FilterChip(
+                                selected = settings.appLanguage == lang,
+                                onClick = { viewModel.setAppLanguage(lang) },
+                                leadingIcon = if (settings.appLanguage == lang) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                label = {
+                                    Text(
+                                        text = stringResource(lang.labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // SECTION 4: MAINTENANCE & ABOUT
+        // ============================================================
+        item {
+            SettingsSectionHeader(title = stringResource(R.string.settings_sec_maintenance))
+        }
+
+        // 4A. Manual App Updates (GitHub + PackageInstaller.Session)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -634,319 +985,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 5. 15+ DNS Servers, Auto Failover, Custom IP & Benchmark
-        item {
-            val activeDnsName = DnsPresets.displayNameFor(context, settings.selectedDnsId, settings.customDnsIp)
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Dns, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.settings_dns_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_dns_active, activeDnsName),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FilledTonalButton(
-                        onClick = {
-                            expandDnsList = true
-                            viewModel.runDnsBenchmark()
-                        },
-                        enabled = !isBenchmarking,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        if (isBenchmarking) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.btn_testing_dns))
-                        } else {
-                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.btn_test_all_dns))
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Auto Multi-DNS Failover
-                    DnsOptionRow(
-                        title = stringResource(R.string.dns_auto_title),
-                        subtitle = stringResource(R.string.dns_auto_sub),
-                        latencyBadge = null,
-                        isTimeout = false,
-                        selected = settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID,
-                        onClick = { viewModel.setSelectedDns(DnsPresets.AUTO_FAILOVER_ID) }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
-
-                    // Toggle 15 DNS List
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { expandDnsList = !expandDnsList }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (expandDnsList) R.string.dns_hide_list else R.string.dns_show_list
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Icon(
-                            imageVector = if (expandDnsList) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    if (expandDnsList) {
-                        val orderedPresets = if (benchmarkResults.isNotEmpty()) {
-                            benchmarkResults.map { it.preset }
-                        } else {
-                            DnsPresets.allPresets
-                        }
-
-                        if (benchmarkResults.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.dns_sorted_fastest),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = StatusActiveGreen,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                            orderedPresets.forEach { preset ->
-                                val bench = benchmarkLatencyById[preset.id]
-                                val isTimeout = bench != null && !bench.reachable
-                                val badge = when {
-                                    bench == null -> null
-                                    bench.reachable -> "${bench.latencyMs} ms"
-                                    else -> stringResource(R.string.dns_timeout)
-                                }
-                                DnsOptionRow(
-                                    title = "${preset.name} (${preset.primaryIp})",
-                                    subtitle = stringResource(preset.descriptionRes),
-                                    latencyBadge = badge,
-                                    isTimeout = isTimeout,
-                                    selected = settings.selectedDnsId == preset.id,
-                                    onClick = { viewModel.setSelectedDns(preset.id) }
-                                )
-                            }
-                        } else {
-                            DnsCategory.entries.forEach { category ->
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = stringResource(category.labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                DnsPresets.allPresets
-                                    .filter { it.category == category }
-                                    .forEach { preset ->
-                                        DnsOptionRow(
-                                            title = "${preset.name} (${preset.primaryIp})",
-                                            subtitle = stringResource(preset.descriptionRes),
-                                            latencyBadge = null,
-                                            isTimeout = false,
-                                            selected = settings.selectedDnsId == preset.id,
-                                            onClick = { viewModel.setSelectedDns(preset.id) }
-                                        )
-                                    }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
-
-                    // Custom IPv4 Field
-                    Text(
-                        text = stringResource(R.string.dns_custom_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = customIpInput,
-                            onValueChange = { customIpInput = it },
-                            placeholder = { Text(stringResource(R.string.dns_custom_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = { viewModel.saveCustomDnsIp(customIpInput) },
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.cd_save_ip))
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Thermal, Battery, Protocol & AI Guardrails
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.settings_guard_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SettingSwitchRow(
-                        title = stringResource(R.string.switch_ai_adaptive_title),
-                        subtitle = stringResource(R.string.switch_ai_adaptive_sub),
-                        checked = settings.aiAdaptiveEnabled,
-                        onCheckedChange = { viewModel.setAiAdaptiveEnabled(it) }
-                    )
-
-                    SettingSwitchRow(
-                        title = stringResource(R.string.switch_auto_boot_title),
-                        subtitle = stringResource(R.string.switch_auto_boot_sub),
-                        checked = settings.autoStartOnBoot,
-                        onCheckedChange = { viewModel.setAutoStartOnBoot(it) }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
-
-                    // Ping Protocol
-                    Text(
-                        text = stringResource(R.string.label_ping_protocol),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PingProtocol.entries.forEach { proto ->
-                            FilterChip(
-                                selected = settings.pingProtocol == proto,
-                                onClick = { viewModel.setPingProtocol(proto) },
-                                label = {
-                                    Text(
-                                        text = stringResource(proto.shortLabelRes),
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Max Temperature Limit
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.slider_max_temp), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = String.format(Locale.US, "%.1f°C", settings.maxTempCelsius),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = settings.maxTempCelsius,
-                        onValueChange = { viewModel.setMaxTempCelsius((it * 2f).roundToInt() / 2f) },
-                        valueRange = 36.0f..44.0f,
-                        steps = 15
-                    )
-
-                    // Min Battery Limit
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.slider_min_battery), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = "${settings.minBatteryPercent}%",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = settings.minBatteryPercent.toFloat(),
-                        onValueChange = { viewModel.setMinBatteryPercent(it.roundToInt()) },
-                        valueRange = 10f..40f,
-                        steps = 5
-                    )
-
-                    // Peak Ping Interval
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.slider_peak_interval), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = stringResource(R.string.unit_seconds_fmt, settings.peakIntervalSec),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = settings.peakIntervalSec.toFloat(),
-                        onValueChange = {
-                            viewModel.setIntervals(
-                                peakSec = it.roundToInt(),
-                                normalSec = settings.normalIntervalSec,
-                                wifiSec = settings.wifiRelaxedIntervalSec
-                            )
-                        },
-                        valueRange = 12f..40f
-                    )
-                }
-            }
-        }
-
-        // 7. Error Log Registry (Diagnostics & Crash Catcher)
+        // 4B. Error Log Registry (Diagnostics & Crash Catcher)
         item {
             val hasCrash = errorLogs.any { it.category == ErrorCategory.CRASH }
             val badgeColor = when {
@@ -1050,7 +1089,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 8. App Info & Developer Credits
+        // 4C. App Info & Developer Credits
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -1098,6 +1137,17 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             onDismiss = { showErrorLogDialog = false }
         )
     }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+    )
 }
 
 @Composable

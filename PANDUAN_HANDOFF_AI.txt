@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Patch Pembaikan In-App Updater #1 Siap)
+Kemaskini Terakhir: 2026-12-17 (Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 Siap)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -94,7 +94,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 └── version.json
 
 27 directories, 48 files
-[Nota Struktur: Ditambah service/InstallResultReceiver.kt pada Patch Updater #1. Skema Room Database kekal tidak berubah.]
+[Nota Struktur: Tiada fail ditambah/dipadam pada Patch DNS & Tetapan #1. Skema Room Database kekal tidak berubah.]
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -106,25 +106,23 @@ REKOD STATUS KERJA (PERATURAN #7)
   * Fasa 1, Fasa 2, Fasa 3 + Tampalan Build #1 & #2 (berjaya jalan v1.0.22 tanpa ralat).
 - Patch Logik Enjin #1 (NetPulse-AI_Enjin_Patch1.zip):
   * Hysteresis haba 1.5°C, rekod maxTempC sebenar, kiraan tepat thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay harian (siap bina v1.0.24).
-- PATCH PEMBAIKAN IN-APP UPDATER #1 (SIAP - NetPulse-AI_Updater_Fix1.zip):
-  * Tambah service/InstallResultReceiver.kt — penerima status PackageInstaller.Session (STATUS_PENDING_USER_ACTION, STATUS_SUCCESS, STATUS_FAILURE_ABORTED & pemulihan automatik PulseForegroundService jika pemasangan dibatalkan/gagal).
-  * Kemaskini network/AppUpdateManager.kt — tukar ke Android PackageInstaller.Session API rasmi (salin APK terus ke staging sistem Android, padam sesi lama yang tergantung, serta sandaran fallback).
-  * Kemaskini service/PulseForegroundService.kt — tambah ACTION_PAUSE_FOR_UPDATE & pauseForUpdate() untuk jeda servis sementara sebelum pasang APK tanpa mematikan tetapan isServiceEnabled.
-  * Kemaskini service/BootReceiver.kt & AndroidManifest.xml — daftar ACTION_MY_PACKAGE_REPLACED untuk padam fail cache APK dan sambung semula enjin secara automatik selepas kemaskini selesai; daftar InstallResultReceiver.
-  * Kemaskini service/UpdateDownloadService.kt — hentikan auto-launch latar belakang yang boleh bertindih, tambah status Installing & aliran maklum balas pemasangan, notifikasi siap buka terus tab Tetapan.
-  * Kemaskini MainActivity.kt — sokong EXTRA_OPEN_TAB (onCreate & onNewIntent) supaya ketik notifikasi terus buka tab Tetapan.
-  * Kemaskini ui/NetPulseViewModel.kt & ui/screens/SettingsScreen.kt — kunci anti-tekan berganda, jeda enjin 350ms sebelum commit sesi, paparan kemajuan Installing + butang Buka Semula Pemasang.
-  * Kemaskini res/values/strings.xml & res/values-ms/strings.xml (9 kunci teks dwibahasa baharu).
+- Patch Pembaikan In-App Updater #1 (NetPulse-AI_Updater_Fix1.zip):
+  * PackageInstaller.Session API rasmi, InstallResultReceiver, jeda servis sementara (ACTION_PAUSE_FOR_UPDATE), auto-sambung ACTION_MY_PACKAGE_REPLACED & pembaikan UX Installing.
+- PATCH PEMBERSIHAN DNS, TIMEOUT & SUSUNAN TETAPAN #1 (SIAP - NetPulse-AI_DNS_Settings_Patch1.zip):
+  * Kemaskini data/DnsPresets.kt — ringkaskan 15 pelayan kepada 9 pelayan MY/SG & Sandaran yang berkualiti, buang kategori & penerangan sekat iklan/malware yang mengelirukan, serta naik taraf Auto Multi-DNS Failover (Pilihan A) kepada 5 IP utama MY/SG (1.1.1.1 -> 8.8.8.8 -> 9.9.9.9 -> 208.67.222.222 -> 45.90.28.0).
+  * Kemaskini network/LightweightPinger.kt — kurangkan timeout ping/failover daripada 1.6s kepada 1.2s dan TCP fallback kepada 1.0s supaya pusingan 5 IP failover kekal pantas tanpa melambatkan Zombie Recovery.
+  * Kemaskini ui/screens/SettingsScreen.kt — susun semula tab Tetapan mengikut keutamaan dengan 4 bahagian jelas: (1) Enjin & Rangkaian (DNS + Pelindung Haba/Bateri/AI), (2) Sistem & Kebenaran, (3) Paparan & Bahasa (gabung Tema + Bahasa dalam satu kad kemas), dan (4) Penyelenggaraan & Info (Kemaskini GitHub, Error Log, Info App). Tambah nota jujur fungsi ping-sahaja pada kad DNS.
+  * Kemaskini res/values/strings.xml & res/values-ms/strings.xml — selaraskan teks kategori DNS, penerangan 9 pelayan, 5 IP failover, nota ping-sahaja, dan tajuk bahagian Tetapan dalam dwibahasa.
   * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Updater_Fix1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
+- Ekstrak NetPulse-AI_DNS_Settings_Patch1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
 
 [DALAM PERANCANGAN]
-- Pasang versi baharu (contoh v1.0.25+) dan uji proses kemaskini dalam app pada versi seterusnya (semak tiada lagi sangkut di "Installing..." dan enjin bersambung automatik selepas siap pasang).
+- Uji susunan baharu tab Tetapan, benchmark 9 pelayan DNS, dan kelajuan failover 5 IP (1.2s timeout) pada APK baharu.
 - Semak laporan diagnostik 24–72 jam selepas Patch Enjin #1 untuk nilai kesan hysteresis haba dan AI Sleep.
 
 ================================================================================
 ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Updater_Fix1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Baiki In-App Updater: PackageInstaller.Session, jeda servis sementara & auto-sambung MY_PACKAGE_REPLACED") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_DNS_Settings_Patch1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Kemas senarai 9 DNS MY/SG, 5-IP failover timeout 1.2s & susun semula tab Tetapan") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

@@ -31,27 +31,21 @@
     <string name="protocol_tcp_short">TCP Port 53</string>
 
     <!-- DNS Categories & Presets -->
-    <string name="dns_cat_speed">Speed &amp; Low Latency</string>
-    <string name="dns_cat_privacy">Privacy &amp; Ad/Malware Blocking</string>
-    <string name="dns_cat_stability">Stability &amp; Backup Routes</string>
+    <string name="dns_cat_primary_mysg">Primary MY / SG (Lowest Ping)</string>
+    <string name="dns_cat_backup">Backup Routes (Telco Alternatives)</string>
     <string name="dns_auto_failover">Auto Multi-DNS Failover</string>
     <string name="dns_custom_format">Custom (%1$s)</string>
+    <string name="dns_ping_only_note">Note: Used only as keep-alive &amp; latency ping targets. Does not change system DNS or block ads.</string>
 
-    <string name="dns_desc_cloudflare">Fastest Anycast nodes in KL &amp; Singapore to minimize lag.</string>
-    <string name="dns_desc_google">Most stable and consistent global benchmark server.</string>
-    <string name="dns_desc_nextdns">Modern lightweight resolver with responsive Southeast Asia nodes.</string>
-    <string name="dns_desc_gcore">Low-latency Asia Pacific edge network for peak hours.</string>
-    <string name="dns_desc_mullvad">No-log global Anycast resolver with clean routing.</string>
-    <string name="dns_desc_cloudflare_malware">Cloudflare speed with automatic malware &amp; phishing filtering.</string>
-    <string name="dns_desc_quad9">High security blocking malicious domains with fast routing.</string>
-    <string name="dns_desc_adguard">Blocks ads and trackers; ideal for AdGuard users.</string>
-    <string name="dns_desc_adguard_family">Network-level blocking of ads, trackers, and adult content.</string>
-    <string name="dns_desc_controld">Fast modern DNS resolver in the Asia Pacific region.</string>
-    <string name="dns_desc_comodo">Classic security resolver filtering malicious websites.</string>
-    <string name="dns_desc_opendns">Reliable Cisco network infrastructure during congestion.</string>
-    <string name="dns_desc_cleanbrowsing">Stable global Anycast network for consistent connections.</string>
-    <string name="dns_desc_yandex">Large server infrastructure for international backup routing.</string>
-    <string name="dns_desc_verisign">Stability-focused core internet resolver with no redirection.</string>
+    <string name="dns_desc_cloudflare">Fastest Anycast ping node in KL &amp; Singapore to minimize lag.</string>
+    <string name="dns_desc_google">Most stable and consistent global benchmark ping server.</string>
+    <string name="dns_desc_quad9">Stable Singapore Anycast route for reliable keep-alive pings.</string>
+    <string name="dns_desc_opendns">Reliable Cisco Anycast route in Singapore during congestion.</string>
+    <string name="dns_desc_nextdns">Lightweight resolver with responsive Southeast Asia ping nodes.</string>
+    <string name="dns_desc_adguard">Alternative Singapore route for ping &amp; keep-alive (no ad-blocking).</string>
+    <string name="dns_desc_controld">Modern Asia Pacific Anycast route as a telco alternative.</string>
+    <string name="dns_desc_gcore">Low-latency Asia Pacific edge route for peak hours.</string>
+    <string name="dns_desc_cleanbrowsing">Stable global Anycast fallback route when primary paths stall.</string>
 
     <!-- Error Log Categories & Formatting -->
     <string name="err_cat_crash">CRASH</string>
@@ -175,7 +169,7 @@
     <string name="report_7d_insight_eff_h">Power &amp; Data Efficiency</string>
     <string name="report_7d_insight_eff_d">Engine spent %1$d%% of time in power-saving mode (AI Sleep/Doze), using only %2$.1f KB of ping data per week.</string>
     <string name="report_7d_insight_issue_h">Connection Disruption Log</string>
-    <string name="report_7d_rec_high_fail">Timeout rate exceeds 5%. Run \'Test All DNS\' in Settings during evening hours to pick the fastest route.</string>
+    <string name="report_7d_rec_high_fail">Timeout rate exceeds 5%. Run 'Test All DNS' in Settings during evening hours to pick the fastest route.</string>
     <string name="report_7d_rec_optimal">Current thermal limit (%1$.1f°C) and DNS settings are optimal for your weekly cycle.</string>
     <string name="report_7d_progress">7 Days Complete • Weekly Cycle</string>
     <string name="report_7d_headline">Full Weekly Analysis (7 Days)</string>
@@ -192,7 +186,7 @@
     <string name="report_30d_insight_protect_d">%1$d stalled connections recovered and thermal guard protected your phone %2$d times from exceeding %3$.1f°C.</string>
     <string name="report_30d_progress">Mature 30-Day Profile • %1$d days recorded</string>
     <string name="report_30d_headline">Mature Monthly Profile (30 Days)</string>
-    <string name="report_30d_action">On-device AI model is fully mature. Tap \'Copy Log\' or \'Share .json\' in the Home tab for deep tuning with Gemini.</string>
+    <string name="report_30d_action">On-device AI model is fully mature. Tap 'Copy Log' or 'Share .json' in the Home tab for deep tuning with Gemini.</string>
 
     <!-- App Update Manager & Service -->
     <string name="update_err_http">Failed to check updates (HTTP %1$d).</string>
@@ -247,7 +241,7 @@
     <string name="msg_invalid_ipv4">Invalid IPv4 format (e.g. 1.1.1.1 or 192.168.8.1).</string>
     <string name="msg_custom_dns_saved">Custom DNS saved: %1$s</string>
     <string name="msg_dns_fastest">Fastest DNS right now: %1$s (%2$d ms)</string>
-    <string name="msg_dns_all_unreachable_log">All 15 DNS servers unreachable during benchmark</string>
+    <string name="msg_dns_all_unreachable_log">All 9 DNS servers unreachable during benchmark</string>
     <string name="msg_dns_all_unreachable">No DNS server reachable. Check internet connection.</string>
     <string name="msg_dns_benchmark_err_log">Error while benchmarking all DNS servers</string>
     <string name="msg_dns_benchmark_err">DNS test error: %1$s</string>
@@ -271,13 +265,13 @@
     <string name="msg_service_error">Service error</string>
     <string name="msg_apk_not_found_log">Verified APK file not found in cache</string>
     <string name="msg_apk_not_found">APK file not found in cache. Please download again.</string>
-    <string name="msg_allow_unknown_sources">Please allow \'Install unknown apps\' for NetPulse AI first.</string>
+    <string name="msg_allow_unknown_sources">Please allow 'Install unknown apps' for NetPulse AI first.</string>
     <string name="msg_open_installer_failed">Failed to open system APK installer.</string>
     <string name="msg_language_updated">Language updated.</string>
 
     <!-- Dashboard Screen -->
     <string name="perm_banner_title">Complete Background Permissions</string>
-    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren\'t killed by the system.</string>
+    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren't killed by the system.</string>
     <string name="perm_notif_missing">Notifications not allowed yet</string>
     <string name="perm_battery_restricted">Battery optimization still restricts app</string>
     <string name="btn_allow">Allow</string>
@@ -314,7 +308,7 @@
 
     <!-- Data Traffic Screen -->
     <string name="traffic_title">Data Usage &amp; Traffic Sensor</string>
-    <string name="traffic_subtitle">Transparent comparison between total device traffic observed by AI and NetPulse AI\'s own ping data.</string>
+    <string name="traffic_subtitle">Transparent comparison between total device traffic observed by AI and NetPulse AI's own ping data.</string>
     <string name="range_today">Today</string>
     <string name="range_7d">7 Days</string>
     <string name="range_30d">30 Days</string>
@@ -351,19 +345,24 @@
     <string name="btn_yes_reset">Yes, Reset</string>
 
     <!-- Settings Screen -->
+    <string name="settings_sec_engine">ENGINE &amp; NETWORK</string>
+    <string name="settings_sec_system">SYSTEM &amp; PERMISSIONS</string>
+    <string name="settings_sec_appearance">APPEARANCE &amp; LANGUAGE</string>
+    <string name="settings_sec_maintenance">MAINTENANCE &amp; ABOUT</string>
+
     <string name="settings_language_title">App Language</string>
     <string name="settings_language_subtitle">Default is English. Switch anytime between System, English, or Malay.</string>
     <string name="settings_theme_title">Display Theme</string>
     <string name="settings_perm_title">Background &amp; System Permissions</string>
     <string name="settings_perm_all_ok">All essential permissions are granted.</string>
-    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn\'t stopped by the system.</string>
+    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn't stopped by the system.</string>
     <string name="perm_notif_title">Status &amp; Update Notifications</string>
     <string name="perm_notif_granted_sub">Allowed — engine status &amp; download progress are shown.</string>
     <string name="perm_notif_denied_sub">Not allowed — required for background service &amp; APK alerts.</string>
     <string name="btn_settings">Settings</string>
     <string name="perm_battery_title">Ignore Battery Optimization</string>
     <string name="perm_battery_granted_sub">Unrestricted — engine stays stable when screen is off.</string>
-    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn\'t kill the service.</string>
+    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn't kill the service.</string>
     <string name="btn_check">Check</string>
     <string name="perm_install_title">Install APK Updates</string>
     <string name="perm_install_granted_sub">Allowed — GitHub updates can be installed directly.</string>
@@ -389,12 +388,12 @@
 
     <string name="settings_dns_title">Target DNS Server</string>
     <string name="settings_dns_active">Active: %1$s</string>
-    <string name="btn_testing_dns">Testing all 15 DNS servers…</string>
+    <string name="btn_testing_dns">Testing all 9 DNS servers…</string>
     <string name="btn_test_all_dns">Test All DNS (Find Fastest)</string>
     <string name="dns_auto_title">Auto Multi-DNS Failover (Recommended)</string>
-    <string name="dns_auto_sub">1.1.1.1 → 8.8.8.8 → 9.9.9.9 (auto-switches on timeout)</string>
-    <string name="dns_hide_list">Hide 15 DNS Servers List</string>
-    <string name="dns_show_list">View All 15 DNS Servers</string>
+    <string name="dns_auto_sub">1.1.1.1 → 8.8.8.8 → 9.9.9.9 → 208.67.222.222 → 45.90.28.0 (auto-switches on timeout)</string>
+    <string name="dns_hide_list">Hide 9 DNS Servers List</string>
+    <string name="dns_show_list">View All 9 DNS Servers</string>
     <string name="dns_sorted_fastest">Sorted by lowest latency on your current network:</string>
     <string name="dns_timeout">Timeout</string>
     <string name="dns_custom_label">Custom IPv4 / Router Gateway</string>

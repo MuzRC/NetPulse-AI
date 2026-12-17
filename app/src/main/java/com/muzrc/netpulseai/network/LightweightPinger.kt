@@ -39,13 +39,15 @@ data class DnsBenchmarkResult(
  * Ultra-Lightweight Ping Engine (Pure Kotlin / java.net):
  * - UDP Zero-Payload/Minimal DNS Root Query (17-byte payload to port 53)
  * - Lightweight TCP SYN Handshake to port 53
- * - Supports Auto Multi-DNS Failover & One-Tap Benchmark of all DNS servers
+ * - Supports 5-IP Auto Multi-DNS Failover (1.2s fast timeout) & One-Tap Benchmark
  */
 class LightweightPinger(private val context: Context? = null) {
 
     companion object {
         private const val DNS_PORT = 53
-        private const val DEFAULT_TIMEOUT_MS = 1600
+        private const val DEFAULT_TIMEOUT_MS = 1200
+        private const val TCP_FALLBACK_TIMEOUT_MS = 1000
+        private const val BENCHMARK_TIMEOUT_MS = 1200
         private const val UDP_IP_HEADER_BYTES = 28L
         private const val TCP_HANDSHAKE_ESTIMATE_BYTES = 120L
 
@@ -121,8 +123,8 @@ class LightweightPinger(private val context: Context? = null) {
                 if (udpResult.success) {
                     udpResult
                 } else {
-                    // TCP fallback if local ISP/router filters UDP root queries
-                    val tcpFallback = pingTcpPort53(ip, timeoutMs)
+                    // Fast TCP fallback if local ISP/router filters UDP root queries
+                    val tcpFallback = pingTcpPort53(ip, minOf(timeoutMs, TCP_FALLBACK_TIMEOUT_MS))
                     if (tcpFallback.success) {
                         tcpFallback.copy(
                             bytesSent = udpResult.bytesSent + tcpFallback.bytesSent,
@@ -138,12 +140,12 @@ class LightweightPinger(private val context: Context? = null) {
     }
 
     /**
-     * Concurrent One-Tap DNS Benchmark across all 15 DNS presets.
+     * Concurrent One-Tap DNS Benchmark across all curated DNS presets.
      * Sorts results with lowest latency (fastest) at the top.
      */
     suspend fun benchmarkAllDns(
         protocol: PingProtocol,
-        timeoutMs: Int = 1500
+        timeoutMs: Int = BENCHMARK_TIMEOUT_MS
     ): List<DnsBenchmarkResult> = coroutineScope {
         val jobs = DnsPresets.allPresets.map { preset ->
             async(Dispatchers.IO) {
