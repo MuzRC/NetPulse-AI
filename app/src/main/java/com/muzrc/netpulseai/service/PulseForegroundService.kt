@@ -35,6 +35,7 @@ import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.PingLogEntity
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.LightweightPinger
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +69,7 @@ data class PulseLiveStatus(
     val isCharging: Boolean = false,
     val nextIntervalSec: Int = 0,
     val currentBucketScore: Float = 0f,
-    val decisionReason: String = "Tekan Mula untuk aktifkan enjin NetPulse AI.",
+    val decisionReason: String = "Tap Start to activate NetPulse AI engine.",
     val sessionPingCount: Int = 0,
     val sessionAppBytes: Long = 0L,
     val sessionZombieRecoveries: Int = 0,
@@ -78,10 +79,10 @@ data class PulseLiveStatus(
 class PulseForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val aiEngine = AdaptiveAiEngine()
-    private val pinger = LightweightPinger()
     private val wakeChannel = Channel<Unit>(Channel.CONFLATED)
 
+    private lateinit var aiEngine: AdaptiveAiEngine
+    private lateinit var pinger: LightweightPinger
     private lateinit var sensorMonitor: SensorMonitor
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var db: AppDatabase
@@ -97,7 +98,7 @@ class PulseForegroundService : Service() {
     private var sessionAppBytes = 0L
     private var sessionZombieRecoveries = 0
 
-    // Penampan masa snapshot (supaya kemaskini snapshot harian jimat I/O)
+    // Snapshot time buffer (saves I/O by batching daily snapshot flushes)
     private var pendingActiveSec = 0
     private var pendingSleepSec = 0
     private var pendingThermalPauses = 0
@@ -117,12 +118,21 @@ class PulseForegroundService : Service() {
         }
     }
 
+    private fun loc(): Context = LocaleManager.localizedContext(this)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        LocaleManager.init(this)
         ErrorLogManager.init(this)
         val app = application as NetPulseApp
         db = app.database
         prefsRepo = app.preferencesRepository
+        aiEngine = AdaptiveAiEngine(applicationContext)
+        pinger = LightweightPinger(applicationContext)
         sensorMonitor = SensorMonitor(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -141,6 +151,11 @@ class PulseForegroundService : Service() {
             }
             ACTION_PING_NOW -> {
                 wakeChannel.trySend(Unit)
+            }
+            ACTION_REFRESH_LOCALE -> {
+                notificationManager.notify(NOTIFICATION_ID, buildNotification(_liveStatus.value))
+                wakeChannel.trySend(Unit)
+                return START_STICKY
             }
         }
 
@@ -161,6 +176,7 @@ class PulseForegroundService : Service() {
     override fun onDestroy() {
         unregisterSystemObservers()
         loopJob?.cancel()
+        val locCtx = loc()
         val flushDate = currentTrackedDateKey
         if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0)) {
             val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
@@ -168,6 +184,7 @@ class PulseForegroundService : Service() {
             val thermalInc = pendingThermalPauses
             val zombieInc = pendingZombieCount
             val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
+            val flushErrFallback = locCtx.getString(R.string.err_flush_snapshot_destroy)
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
                     flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval)
@@ -175,7 +192,7 @@ class PulseForegroundService : Service() {
                     ErrorLogManager.log(
                         ErrorCategory.SERVICE,
                         "PulseForegroundService.onDestroyFlush",
-                        err.localizedMessage ?: "Gagal simpan baki snapshot semasa servis dihentikan",
+                        err.localizedMessage ?: flushErrFallback,
                         err
                     )
                 }
@@ -184,7 +201,7 @@ class PulseForegroundService : Service() {
         _liveStatus.value = _liveStatus.value.copy(
             isRunning = false,
             engineState = EngineState.STOPPED,
-            decisionReason = "Enjin NetPulse AI dihentikan."
+            decisionReason = locCtx.getString(R.string.status_engine_stopped)
         )
         serviceScope.cancel()
         super.onDestroy()
@@ -199,6 +216,7 @@ class PulseForegroundService : Service() {
             while (isActive) {
                 try {
                     val cycleStartMillis = System.currentTimeMillis()
+                    val locCtx = loc()
                     val settings = prefsRepo.getCurrentSettings()
                     val sensor = sensorMonitor.captureSnapshot()
                     val dao = db.appDao()
@@ -206,7 +224,7 @@ class PulseForegroundService : Service() {
                     if (currentTrackedDateKey.isBlank()) {
                         currentTrackedDateKey = sensor.dateKey
                     } else if (currentTrackedDateKey != sensor.dateKey) {
-                        // Pertukaran hari tengah malam -> simpan baki snapshot hari semalam
+                        // Midnight rollover -> flush remaining snapshot for previous day
                         flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
                         currentTrackedDateKey = sensor.dateKey
                     }
@@ -255,16 +273,27 @@ class PulseForegroundService : Service() {
                         } else {
                             consecutiveTimeouts++
                             if (consecutiveTimeouts == 2 || consecutiveTimeouts % 5 == 0) {
+                                val netLabel = locCtx.getString(sensor.networkKind.labelRes)
+                                val errDetail = result.errorMessage ?: locCtx.getString(R.string.dns_timeout)
                                 ErrorLogManager.logDetails(
                                     category = ErrorCategory.NETWORK,
                                     source = "PulseForegroundService.ping",
-                                    message = "Ping gagal ke ${result.targetIp} (${consecutiveTimeouts}x berturut)",
-                                    details = "Rangkaian=${sensor.networkKind.label}, Isyarat=${sensor.signalLevel}, Ralat=${result.errorMessage ?: "Timeout"}"
+                                    message = locCtx.getString(
+                                        R.string.err_ping_failed_consecutive,
+                                        result.targetIp,
+                                        consecutiveTimeouts
+                                    ),
+                                    details = locCtx.getString(
+                                        R.string.err_ping_details_fmt,
+                                        netLabel,
+                                        sensor.signalLevel,
+                                        errDetail
+                                    )
                                 )
                             }
                         }
 
-                        // Simpan log ping untuk graf & diagnostik 24 jam
+                        // Record ping log for graph & 24h diagnostics
                         dao.insertLog(
                             PingLogEntity(
                                 timestamp = sensor.timestampMillis,
@@ -289,7 +318,7 @@ class PulseForegroundService : Service() {
                         }
                     }
 
-                    // Kemas kini pembelajaran 96 blok masa dalam Room DB
+                    // Update 96-block learned pattern in Room DB
                     val updatedPattern = aiEngine.computeUpdatedPattern(
                         existing = currentPattern,
                         sensor = sensor,
@@ -298,7 +327,7 @@ class PulseForegroundService : Service() {
                     )
                     dao.upsertPattern(updatedPattern)
 
-                    // Kemas kini statistik trafik harian (Data Keseluruhan Peranti vs Data Ping NetPulse AI)
+                    // Update daily traffic comparison stats (Total Device vs NetPulse AI Ping)
                     updateDailyTraffic(
                         sensor = sensor,
                         pingRxBytes = pingBytesRx,
@@ -306,7 +335,11 @@ class PulseForegroundService : Service() {
                         pingIncrement = if (didPing) 1 else 0
                     )
 
-                    val dnsName = DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp)
+                    val dnsName = DnsPresets.displayNameFor(
+                        this@PulseForegroundService,
+                        settings.selectedDnsId,
+                        settings.customDnsIp
+                    )
                     val newStatus = PulseLiveStatus(
                         isRunning = true,
                         engineState = decision.state,
@@ -330,7 +363,7 @@ class PulseForegroundService : Service() {
                     _liveStatus.value = newStatus
                     notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
 
-                    // Tidur secara pasif (tanpa CPU wakelock), tetapi bangun segera jika skrin hidup atau rangkaian bertukar
+                    // Sleep passively (no CPU wakelock), waking early on screen or network change
                     val waitMillis = (decision.nextDelaySeconds * 1000L).coerceAtLeast(3_000L)
                     val wokeEarly = withTimeoutOrNull(waitMillis) {
                         wakeChannel.receive()
@@ -356,7 +389,6 @@ class PulseForegroundService : Service() {
                         latestIntervalSec = decision.nextDelaySeconds
                     )
 
-                    // Debounce kecil jika bangun awal supaya tidak berulang terlalu rapat
                     if (wokeEarly) {
                         delay(1_500L)
                     }
@@ -366,7 +398,7 @@ class PulseForegroundService : Service() {
                     ErrorLogManager.log(
                         category = ErrorCategory.SERVICE,
                         source = "PulseForegroundService.loop",
-                        message = e.localizedMessage ?: "Ralat tidak dijangka dalam kitaran enjin",
+                        message = e.localizedMessage ?: loc().getString(R.string.err_service_loop),
                         throwable = e
                     )
                     delay(10_000L)
@@ -466,6 +498,7 @@ class PulseForegroundService : Service() {
     }
 
     private fun buildNotification(status: PulseLiveStatus): Notification {
+        val locCtx = loc()
         val openIntent = PendingIntent.getActivity(
             this,
             0,
@@ -495,8 +528,16 @@ class PulseForegroundService : Service() {
             "--"
         }
 
-        val title = "NetPulse AI • ${status.engineState.shortLabel}"
-        val content = "Ping: $pingText • Suhu: $tempText • ${status.networkKind.label} (${status.nextIntervalSec}s)"
+        val stateShort = locCtx.getString(status.engineState.shortLabelRes)
+        val netLabel = locCtx.getString(status.networkKind.labelRes)
+        val title = locCtx.getString(R.string.notif_pulse_title, stateShort)
+        val content = locCtx.getString(
+            R.string.notif_pulse_content,
+            pingText,
+            tempText,
+            netLabel,
+            status.nextIntervalSec
+        )
 
         return NotificationCompat.Builder(this, NetPulseApp.CHANNEL_PULSE_SERVICE)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
@@ -507,7 +548,7 @@ class PulseForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "Henti", stopIntent)
+            .addAction(0, locCtx.getString(R.string.notif_action_stop), stopIntent)
             .build()
     }
 
@@ -548,7 +589,7 @@ class PulseForegroundService : Service() {
             ErrorLogManager.log(
                 ErrorCategory.SERVICE,
                 "PulseForegroundService.registerNetworkCallback",
-                err.localizedMessage ?: "Gagal mendaftar pemerhati rangkaian",
+                err.localizedMessage ?: loc().getString(R.string.err_register_network_cb),
                 err
             )
         }
@@ -576,6 +617,7 @@ class PulseForegroundService : Service() {
         const val ACTION_START = "com.muzrc.netpulseai.ACTION_START"
         const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"
         const val ACTION_PING_NOW = "com.muzrc.netpulseai.ACTION_PING_NOW"
+        const val ACTION_REFRESH_LOCALE = "com.muzrc.netpulseai.ACTION_REFRESH_LOCALE"
 
         private val _liveStatus = MutableStateFlow(PulseLiveStatus())
         val liveStatus: StateFlow<PulseLiveStatus> = _liveStatus.asStateFlow()
@@ -600,6 +642,26 @@ class PulseForegroundService : Service() {
                     action = ACTION_PING_NOW
                 }
                 runCatching { context.startService(intent) }
+            }
+        }
+
+        fun refreshLocale(context: Context) {
+            val locCtx = LocaleManager.localizedContext(context)
+            if (_liveStatus.value.isRunning) {
+                val intent = Intent(context, PulseForegroundService::class.java).apply {
+                    action = ACTION_REFRESH_LOCALE
+                }
+                runCatching { context.startService(intent) }
+            } else {
+                val current = _liveStatus.value
+                _liveStatus.value = current.copy(
+                    decisionReason = locCtx.getString(R.string.status_press_start),
+                    dnsDisplayName = if (current.dnsDisplayName == "Auto Multi-DNS Failover") {
+                        locCtx.getString(R.string.dns_auto_failover)
+                    } else {
+                        current.dnsDisplayName
+                    }
+                )
             }
         }
     }

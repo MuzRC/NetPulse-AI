@@ -1,9 +1,17 @@
 package com.muzrc.netpulseai.data
 
-enum class DnsCategory(val label: String) {
-    SPEED("Kelajuan & Latency Rendah"),
-    PRIVACY_SECURITY("Privasi & Sekatan Iklan/Malware"),
-    STABILITY("Kestabilan & Laluan Sandaran")
+import android.content.Context
+import androidx.annotation.StringRes
+import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.util.LocaleManager
+
+enum class DnsCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    SPEED("Speed & Low Latency", R.string.dns_cat_speed),
+    PRIVACY_SECURITY("Privacy & Ad/Malware Blocking", R.string.dns_cat_privacy),
+    STABILITY("Stability & Backup Routes", R.string.dns_cat_stability)
 }
 
 data class DnsPreset(
@@ -12,7 +20,8 @@ data class DnsPreset(
     val primaryIp: String,
     val secondaryIp: String,
     val category: DnsCategory,
-    val description: String
+    val description: String,
+    @StringRes val descriptionRes: Int
 )
 
 object DnsPresets {
@@ -20,14 +29,15 @@ object DnsPresets {
     const val CUSTOM_DNS_ID = "custom_ip"
 
     val allPresets: List<DnsPreset> = listOf(
-        // 1. Kelajuan & Latency Rendah (Nod Dekat MY/SG)
+        // 1. Speed & Low Latency (Nearby MY/SG Nodes)
         DnsPreset(
             id = "cloudflare",
             name = "Cloudflare",
             primaryIp = "1.1.1.1",
             secondaryIp = "1.0.0.1",
             category = DnsCategory.SPEED,
-            description = "Nod Anycast terpantas di KL & Singapura untuk elak lag."
+            description = "Fastest Anycast nodes in KL & Singapore to minimize lag.",
+            descriptionRes = R.string.dns_desc_cloudflare
         ),
         DnsPreset(
             id = "google",
@@ -35,7 +45,8 @@ object DnsPresets {
             primaryIp = "8.8.8.8",
             secondaryIp = "8.8.4.4",
             category = DnsCategory.SPEED,
-            description = "Paling stabil dan konsisten sebagai penanda aras talian."
+            description = "Most stable and consistent global benchmark server.",
+            descriptionRes = R.string.dns_desc_google
         ),
         DnsPreset(
             id = "nextdns",
@@ -43,7 +54,8 @@ object DnsPresets {
             primaryIp = "45.90.28.0",
             secondaryIp = "45.90.30.0",
             category = DnsCategory.SPEED,
-            description = "Pelayan moden ringan dengan nod responsif di Asia Tenggara."
+            description = "Modern lightweight resolver with responsive Southeast Asia nodes.",
+            descriptionRes = R.string.dns_desc_nextdns
         ),
         DnsPreset(
             id = "gcore",
@@ -51,7 +63,8 @@ object DnsPresets {
             primaryIp = "95.85.95.85",
             secondaryIp = "2.56.220.2",
             category = DnsCategory.SPEED,
-            description = "Rangkaian edge berlatensi rendah di Asia Pasifik untuk waktu puncak."
+            description = "Low-latency Asia Pacific edge network for peak hours.",
+            descriptionRes = R.string.dns_desc_gcore
         ),
         DnsPreset(
             id = "mullvad",
@@ -59,17 +72,19 @@ object DnsPresets {
             primaryIp = "194.242.2.2",
             secondaryIp = "194.242.2.3",
             category = DnsCategory.SPEED,
-            description = "Pelayan Anycast global bebas log dan laluan bersih."
+            description = "No-log global Anycast resolver with clean routing.",
+            descriptionRes = R.string.dns_desc_mullvad
         ),
 
-        // 2. Privasi & Sekatan Iklan / Malware
+        // 2. Privacy & Ad/Malware Blocking
         DnsPreset(
             id = "cloudflare_malware",
             name = "Cloudflare Malware Block",
             primaryIp = "1.1.1.2",
             secondaryIp = "1.0.0.2",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Kelajuan Cloudflare dengan penapisan automatik malware & phishing."
+            description = "Cloudflare speed with automatic malware & phishing filtering.",
+            descriptionRes = R.string.dns_desc_cloudflare_malware
         ),
         DnsPreset(
             id = "quad9",
@@ -77,7 +92,8 @@ object DnsPresets {
             primaryIp = "9.9.9.9",
             secondaryIp = "149.112.112.112",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Keselamatan tinggi menapis domain berbahaya dengan laluan pantas."
+            description = "High security blocking malicious domains with fast routing.",
+            descriptionRes = R.string.dns_desc_quad9
         ),
         DnsPreset(
             id = "adguard",
@@ -85,7 +101,8 @@ object DnsPresets {
             primaryIp = "94.140.14.14",
             secondaryIp = "94.140.15.15",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Menyekat iklan dan penjejak; serasi untuk pengguna AdGuard."
+            description = "Blocks ads and trackers; ideal for AdGuard users.",
+            descriptionRes = R.string.dns_desc_adguard
         ),
         DnsPreset(
             id = "adguard_family",
@@ -93,7 +110,8 @@ object DnsPresets {
             primaryIp = "94.140.14.15",
             secondaryIp = "94.140.15.16",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Sekatan iklan, penjejak dan kandungan dewasa di peringkat rangkaian."
+            description = "Network-level blocking of ads, trackers, and adult content.",
+            descriptionRes = R.string.dns_desc_adguard_family
         ),
         DnsPreset(
             id = "controld",
@@ -101,7 +119,8 @@ object DnsPresets {
             primaryIp = "76.76.2.0",
             secondaryIp = "76.76.10.0",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Pelayan DNS moden pantas di rantau Asia Pasifik."
+            description = "Fast modern DNS resolver in the Asia Pacific region.",
+            descriptionRes = R.string.dns_desc_controld
         ),
         DnsPreset(
             id = "comodo",
@@ -109,17 +128,19 @@ object DnsPresets {
             primaryIp = "8.26.56.26",
             secondaryIp = "8.20.247.20",
             category = DnsCategory.PRIVACY_SECURITY,
-            description = "Pelayan keselamatan klasik untuk menapis tapak web hasad."
+            description = "Classic security resolver filtering malicious websites.",
+            descriptionRes = R.string.dns_desc_comodo
         ),
 
-        // 3. Kestabilan & Laluan Sandaran
+        // 3. Stability & Backup Routes
         DnsPreset(
             id = "opendns",
             name = "OpenDNS Cisco",
             primaryIp = "208.67.222.222",
             secondaryIp = "208.67.220.220",
             category = DnsCategory.STABILITY,
-            description = "Infrastruktur rangkaian Cisco yang kukuh semasa kesesakan."
+            description = "Reliable Cisco network infrastructure during congestion.",
+            descriptionRes = R.string.dns_desc_opendns
         ),
         DnsPreset(
             id = "cleanbrowsing",
@@ -127,7 +148,8 @@ object DnsPresets {
             primaryIp = "185.228.168.9",
             secondaryIp = "185.228.169.9",
             category = DnsCategory.STABILITY,
-            description = "Rangkaian Anycast global yang stabil untuk sambungan konsisten."
+            description = "Stable global Anycast network for consistent connections.",
+            descriptionRes = R.string.dns_desc_cleanbrowsing
         ),
         DnsPreset(
             id = "yandex",
@@ -135,7 +157,8 @@ object DnsPresets {
             primaryIp = "77.88.8.8",
             secondaryIp = "77.88.8.1",
             category = DnsCategory.STABILITY,
-            description = "Infrastruktur pelayan besar untuk laluan sandaran antarabangsa."
+            description = "Large server infrastructure for international backup routing.",
+            descriptionRes = R.string.dns_desc_yandex
         ),
         DnsPreset(
             id = "verisign",
@@ -143,14 +166,15 @@ object DnsPresets {
             primaryIp = "64.6.64.6",
             secondaryIp = "64.6.65.6",
             category = DnsCategory.STABILITY,
-            description = "Pelayan teras internet berfokuskan kestabilan tanpa pengalihan."
+            description = "Stability-focused core internet resolver with no redirection.",
+            descriptionRes = R.string.dns_desc_verisign
         )
     )
 
     val autoFailoverTargets: List<String> = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
 
     private val ipv4Regex = Regex(
-        "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$"
+        "^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$"
     )
 
     fun findById(id: String): DnsPreset? = allPresets.firstOrNull { it.id == id }
@@ -159,6 +183,15 @@ object DnsPresets {
         return when (selectedId) {
             AUTO_FAILOVER_ID -> "Auto Multi-DNS Failover"
             CUSTOM_DNS_ID -> "Custom ($customIp)"
+            else -> findById(selectedId)?.name ?: "Cloudflare"
+        }
+    }
+
+    fun displayNameFor(context: Context, selectedId: String, customIp: String): String {
+        val loc = LocaleManager.localizedContext(context)
+        return when (selectedId) {
+            AUTO_FAILOVER_ID -> loc.getString(R.string.dns_auto_failover)
+            CUSTOM_DNS_ID -> loc.getString(R.string.dns_custom_format, customIp)
             else -> findById(selectedId)?.name ?: "Cloudflare"
         }
     }

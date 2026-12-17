@@ -3,6 +3,8 @@ package com.muzrc.netpulseai.data
 import android.content.Context
 import android.os.Build
 import com.muzrc.netpulseai.BuildConfig
+import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.util.LocaleManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -69,8 +71,9 @@ object DiagnosticJsonHelper {
             put("activeProfile", settings.activeProfileName)
         })
 
-        // 2. Konfigurasi Semasa
+        // 2. Current Settings
         root.put("currentSettings", JSONObject().apply {
+            put("appLanguage", settings.appLanguage.key)
             put("aiAdaptiveEnabled", settings.aiAdaptiveEnabled)
             put("selectedDnsId", settings.selectedDnsId)
             put("dnsDisplay", DnsPresets.displayNameFor(settings.selectedDnsId, settings.customDnsIp))
@@ -84,7 +87,7 @@ object DiagnosticJsonHelper {
             put("preWakeMinutes", settings.preWakeMinutes)
         })
 
-        // 3. Statistik Ping 24 Jam Terkini
+        // 3. Last 24h Ping Statistics
         val validLogs = recentLogs24h.filter { it.success && it.latencyMs >= 0 }
         val failedLogs = recentLogs24h.count { !it.success }
         val avgPing = if (validLogs.isNotEmpty()) validLogs.map { it.latencyMs }.average().roundToInt() else 0
@@ -110,7 +113,7 @@ object DiagnosticJsonHelper {
             put("maxBatteryTempC", maxTemp)
         })
 
-        // 4. Penggunaan Data Keseluruhan vs NetPulse AI (7 Hari & 30 Hari)
+        // 4. Device Total vs NetPulse AI Data Usage (7 Days & 30 Days)
         val last7 = trafficHistory.take(7)
         val totalDevice7d = last7.sumOf { it.deviceTotalBytes }
         val totalApp7d = last7.sumOf { it.appPingTotalBytes }
@@ -134,7 +137,7 @@ object DiagnosticJsonHelper {
             put("daily", trafficArr)
         })
 
-        // 5. Ringkasan Corak 96 Blok Masa (Hari Kerja vs Hujung Minggu)
+        // 5. 96-Block Learned Pattern Summary (Weekdays vs Weekends)
         root.put("learnedPatterns", JSONObject().apply {
             put("weekdayTopActive", buildBucketSummaryArray(
                 patterns.filter { it.dayType == UsagePatternEntity.DAY_TYPE_WEEKDAY && it.activityScore >= 0.55f }
@@ -158,7 +161,7 @@ object DiagnosticJsonHelper {
             ))
         })
 
-        // 6. Sejarah Snapshot Harian (sehingga 30 hari)
+        // 6. Daily Snapshot History (up to 30 days)
         val snapArr = JSONArray()
         snapshots.take(30).forEach { snap ->
             snapArr.put(JSONObject().apply {
@@ -185,7 +188,7 @@ object DiagnosticJsonHelper {
         }
         root.put("dailyLearningSnapshots", snapArr)
 
-        // 7. 20 Error Log Terkini (untuk diagnostik masalah teknikal)
+        // 7. Recent 20 Error Logs
         val errArr = JSONArray()
         recentErrors.take(20).forEach { err ->
             errArr.put(JSONObject().apply {
@@ -201,7 +204,7 @@ object DiagnosticJsonHelper {
         }
         root.put("recentErrors", errArr)
 
-        // 8. Panduan Format Import untuk Penalaan Dua Hala Gemini
+        // 8. Import Schema Hint for Two-Way Gemini Tuning
         root.put("tuningImportSchemaHint", JSONObject().apply {
             put("profileName", "Tuned Sabah 4G Profile")
             put("selectedDnsId", "cloudflare | google | auto_failover | custom_ip")
@@ -237,7 +240,7 @@ object DiagnosticJsonHelper {
         val exportDir = File(context.cacheDir, "exports").apply {
             if (!exists()) mkdirs()
         }
-        // Bersihkan fail export lama supaya cache tidak penuh
+        // Clean old export files to avoid cache bloat
         exportDir.listFiles()?.forEach { old ->
             if (old.isFile && old.name.startsWith("netpulse-ai-report-")) {
                 old.delete()
@@ -249,9 +252,10 @@ object DiagnosticJsonHelper {
         return outFile
     }
 
-    fun parseImportedProfile(rawInput: String): Result<ImportedAiProfile> {
+    fun parseImportedProfile(rawInput: String, context: Context? = null): Result<ImportedAiProfile> {
+        val loc = context?.let { LocaleManager.localizedContext(it) }
         return runCatching {
-            val cleaned = extractJsonObject(rawInput)
+            val cleaned = extractJsonObject(rawInput, loc)
             val obj = JSONObject(cleaned)
 
             val profileName = obj.optString("profileName", "").takeIf { it.isNotBlank() }
@@ -309,7 +313,10 @@ object DiagnosticJsonHelper {
                 maxTemp, minBatt, peakSec, normalSec, wifiSec, preWake
             ).any { it != null } || overrides.isNotEmpty()
 
-            require(hasAnySetting) { "Fail JSON tidak mengandungi sebarang parameter tetapan NetPulse AI yang sah." }
+            require(hasAnySetting) {
+                loc?.getString(R.string.err_json_no_valid_params)
+                    ?: "JSON file does not contain any valid NetPulse AI settings."
+            }
 
             ImportedAiProfile(
                 profileName = profileName,
@@ -327,13 +334,15 @@ object DiagnosticJsonHelper {
         }
     }
 
-    private fun extractJsonObject(raw: String): String {
+    private fun extractJsonObject(raw: String, loc: Context?): String {
         val trimmed = raw.trim()
         val start = trimmed.indexOf('{')
         val end = trimmed.lastIndexOf('}')
         if (start >= 0 && end > start) {
             return trimmed.substring(start, end + 1)
         }
-        throw IllegalArgumentException("Format JSON tidak ditemui.")
+        throw IllegalArgumentException(
+            loc?.getString(R.string.err_json_not_found) ?: "JSON format not found."
+        )
     }
 }

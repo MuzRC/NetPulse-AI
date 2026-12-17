@@ -1,8 +1,12 @@
 package com.muzrc.netpulseai.network
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.DnsPreset
 import com.muzrc.netpulseai.data.DnsPresets
 import com.muzrc.netpulseai.data.PingProtocol
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,12 +36,12 @@ data class DnsBenchmarkResult(
 )
 
 /**
- * Enjin Ping Ultra-Ringan (Pure Kotlin / java.net):
- * - UDP Zero-Payload/Minimal DNS Root Query (17 bait payload ke port 53)
- * - TCP SYN Handshake ringan ke port 53
- * - Sokongan Auto Multi-DNS Failover & Ujian Semua DNS sekali tekan
+ * Ultra-Lightweight Ping Engine (Pure Kotlin / java.net):
+ * - UDP Zero-Payload/Minimal DNS Root Query (17-byte payload to port 53)
+ * - Lightweight TCP SYN Handshake to port 53
+ * - Supports Auto Multi-DNS Failover & One-Tap Benchmark of all DNS servers
  */
-class LightweightPinger {
+class LightweightPinger(private val context: Context? = null) {
 
     companion object {
         private const val DNS_PORT = 53
@@ -46,9 +50,9 @@ class LightweightPinger {
         private const val TCP_HANDSHAKE_ESTIMATE_BYTES = 120L
 
         /**
-         * Paket DNS Root Query minimum (17 bait sah mengikut RFC 1035):
-         * Hampir semua pelayan DNS membalas segera supaya RTT sebenar dapat diukur tepat
-         * sambil mengekalkan saiz trafik keseluruhan bawah ~90 bait setiap ping.
+         * Minimal RFC 1035 DNS Root Query packet (17 bytes):
+         * Most DNS resolvers reply promptly for accurate RTT measurement
+         * while keeping total traffic under ~90 bytes per ping.
          */
         private fun buildMinimalDnsQuery(txId: Int): ByteArray {
             return byteArrayOf(
@@ -64,6 +68,10 @@ class LightweightPinger {
                 0x00, 0x01  // QCLASS = IN
             )
         }
+    }
+
+    private fun locString(@StringRes resId: Int, fallback: String): String {
+        return context?.let { LocaleManager.localizedContext(it).getString(resId) } ?: fallback
     }
 
     suspend fun pingWithFailover(
@@ -95,7 +103,7 @@ class LightweightPinger {
             latencyMs = -1,
             bytesSent = totalSent,
             bytesReceived = totalRecv,
-            errorMessage = "Semua pelayan sasaran timeout."
+            errorMessage = locString(R.string.err_ping_all_timeout, "All target servers timed out.")
         )).copy(
             bytesSent = totalSent,
             bytesReceived = totalRecv
@@ -113,7 +121,7 @@ class LightweightPinger {
                 if (udpResult.success) {
                     udpResult
                 } else {
-                    // Sandaran TCP jika ISP/Router tempatan menapis UDP root query
+                    // TCP fallback if local ISP/router filters UDP root queries
                     val tcpFallback = pingTcpPort53(ip, timeoutMs)
                     if (tcpFallback.success) {
                         tcpFallback.copy(
@@ -130,8 +138,8 @@ class LightweightPinger {
     }
 
     /**
-     * Ujian Penanda Aras Serentak (One-Tap DNS Benchmark) ke semua 15 pelayan DNS.
-     * Menyusun keputusan daripada latency paling rendah (terpantas) di bahagian atas.
+     * Concurrent One-Tap DNS Benchmark across all 15 DNS presets.
+     * Sorts results with lowest latency (fastest) at the top.
      */
     suspend fun benchmarkAllDns(
         protocol: PingProtocol,
@@ -196,7 +204,7 @@ class LightweightPinger {
                 latencyMs = -1,
                 bytesSent = sentBytes,
                 bytesReceived = 0L,
-                errorMessage = e.message ?: "UDP Timeout"
+                errorMessage = e.message ?: locString(R.string.err_ping_udp_timeout, "UDP Timeout")
             )
         }
     }
@@ -224,7 +232,7 @@ class LightweightPinger {
                 latencyMs = -1,
                 bytesSent = 60L,
                 bytesReceived = 0L,
-                errorMessage = e.message ?: "TCP Timeout"
+                errorMessage = e.message ?: locString(R.string.err_ping_tcp_timeout, "TCP Timeout")
             )
         }
     }

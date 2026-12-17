@@ -2,7 +2,10 @@ package com.muzrc.netpulseai.data
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
 import com.muzrc.netpulseai.BuildConfig
+import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,13 +18,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class ErrorCategory(val label: String) {
-    CRASH("CRASH"),
-    NETWORK("RANGKAIAN"),
-    SERVICE("SERVIS"),
-    UPDATE("KEMASKINI"),
-    JSON("JSON"),
-    SYSTEM("SISTEM");
+enum class ErrorCategory(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    CRASH("CRASH", R.string.err_cat_crash),
+    NETWORK("NETWORK", R.string.err_cat_network),
+    SERVICE("SERVICE", R.string.err_cat_service),
+    UPDATE("UPDATE", R.string.err_cat_update),
+    JSON("JSON", R.string.err_cat_json),
+    SYSTEM("SYSTEM", R.string.err_cat_system);
 
     companion object {
         fun fromName(raw: String?): ErrorCategory =
@@ -40,11 +46,11 @@ data class ErrorLogEntry(
 )
 
 /**
- * Pengurus Daftar Error Log Ringan Berasaskan Fail JSON Berasingan:
- * - Tidak mengubah skema Room Database (data pembelajaran AI kekal 100% selamat).
- * - Had automatik 100 rekod terkini (saiz kekal kecil bawah ~50 KB).
- * - Dedup pintar dalam tetingkap 5 minit supaya ralat berulang tidak membanjiri log.
- * - Sokongan penangkap Crash (UncaughtExceptionHandler) secara segerak ke storan.
+ * Lightweight standalone JSON-based Error Log Registry:
+ * - Does not alter Room Database schema (AI learning data stays 100% intact).
+ * - Automatically capped at the 100 most recent entries (~50 KB max).
+ * - Smart deduplication within a 5-minute window to avoid log flooding.
+ * - Captures uncaught crashes synchronously to storage.
  */
 object ErrorLogManager {
 
@@ -54,6 +60,7 @@ object ErrorLogManager {
     private const val DEDUP_WINDOW_MS = 5 * 60 * 1000L
 
     private val lock = Any()
+    private var appContext: Context? = null
     private var logFile: File? = null
     private var crashHandlerInstalled = false
 
@@ -62,6 +69,9 @@ object ErrorLogManager {
 
     fun init(context: Context) {
         synchronized(lock) {
+            if (appContext == null) {
+                appContext = context.applicationContext
+            }
             if (logFile == null) {
                 logFile = File(context.applicationContext.filesDir, LOG_FILE_NAME)
             }
@@ -106,7 +116,10 @@ object ErrorLogManager {
         message: String,
         details: String = ""
     ) {
-        val cleanMsg = message.trim().ifBlank { "Ralat tidak diketahui" }.take(300)
+        val unknownFallback = appContext?.let {
+            LocaleManager.localizedContext(it).getString(R.string.err_unknown)
+        } ?: "Unknown error"
+        val cleanMsg = message.trim().ifBlank { unknownFallback }.take(300)
         val cleanSource = source.trim().ifBlank { "App" }.take(80)
         val cleanDetails = details.trim().take(MAX_DETAILS_CHARS)
         val now = System.currentTimeMillis()
@@ -114,7 +127,7 @@ object ErrorLogManager {
         synchronized(lock) {
             val current = _logsFlow.value.toMutableList()
 
-            // Gabungkan jika ralat sama berlaku berulang dalam tempoh 5 minit (kecuali CRASH)
+            // Merge identical recurring errors within 5 minutes (except CRASH)
             val existingIdx = if (category != ErrorCategory.CRASH) {
                 current.indexOfFirst {
                     it.category == category &&
@@ -178,25 +191,45 @@ object ErrorLogManager {
         return fmt.format(Date(millis))
     }
 
-    fun formatAllForShare(): String {
+    fun formatAllForShare(context: Context? = null): String {
+        val loc = (context ?: appContext)?.let { LocaleManager.localizedContext(it) }
         val items = _logsFlow.value
         val headerFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        val nowStr = headerFmt.format(Date())
+
         return buildString {
-            appendLine("=== NetPulse AI Error Logs ===")
-            appendLine("Versi: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
-            appendLine("Peranti: ${Build.MANUFACTURER} ${Build.MODEL} (Android SDK ${Build.VERSION.SDK_INT})")
-            appendLine("Dijana pada: ${headerFmt.format(Date())}")
-            appendLine("Jumlah rekod: ${items.size}")
+            appendLine(loc?.getString(R.string.err_share_header) ?: "=== NetPulse AI Error Logs ===")
+            appendLine(
+                loc?.getString(R.string.err_share_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                    ?: "Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+            )
+            appendLine(
+                loc?.getString(R.string.err_share_device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT)
+                    ?: "Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android SDK ${Build.VERSION.SDK_INT})"
+            )
+            appendLine(
+                loc?.getString(R.string.err_share_generated, nowStr) ?: "Generated at: $nowStr"
+            )
+            appendLine(
+                loc?.getString(R.string.err_share_count, items.size) ?: "Total records: ${items.size}"
+            )
             appendLine("==============================")
             if (items.isEmpty()) {
-                appendLine("Tiada sebarang ralat direkodkan.")
+                appendLine(loc?.getString(R.string.err_share_empty) ?: "No errors recorded.")
             } else {
                 items.forEachIndexed { idx, entry ->
                     val repeatTag = if (entry.occurrences > 1) " (x${entry.occurrences})" else ""
-                    appendLine("${idx + 1}. [${headerFmt.format(Date(entry.timestamp))}] [${entry.category.label}] ${entry.source}$repeatTag")
-                    appendLine("   Mesej: ${entry.message}")
+                    val catLabel = loc?.getString(entry.category.labelRes) ?: entry.category.label
+                    appendLine("${idx + 1}. [${headerFmt.format(Date(entry.timestamp))}] [$catLabel] ${entry.source}$repeatTag")
+                    appendLine(
+                        loc?.getString(R.string.err_share_message, entry.message)
+                            ?: "   Message: ${entry.message}"
+                    )
                     if (entry.details.isNotBlank()) {
-                        appendLine("   Butiran: ${entry.details}")
+                        appendLine(
+                            loc?.getString(R.string.err_share_details, entry.details)
+                                ?: "   Details: ${entry.details}"
+                        )
                     }
                     appendLine()
                 }

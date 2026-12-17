@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Fasa 1 Dwibahasa Siap)
+Kemaskini Terakhir: 2026-12-17 (Fasa 2 Dwibahasa Siap)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -93,7 +93,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 └── version.json
 
 27 directories, 47 files
-[Nota Struktur: Ditambah PANDUAN_HANDOFF_AI.txt, util/LocaleManager.kt, dan res/values-ms/strings.xml pada Fasa 1 Dwibahasa]
+[Nota Struktur: Tiada fail baharu ditambah pada Fasa 2; hanya kemaskini 9 fail sedia ada + PANDUAN_HANDOFF_AI.txt]
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -101,26 +101,32 @@ REKOD STATUS KERJA (PERATURAN #7)
 [SUDAH DILAKSANAKAN]
 - Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
 - Jana dan kemaskini fail PANDUAN_HANDOFF_AI.txt dengan 7 peraturan tetap & struktur berkunci.
-- Semakan penuh 23 fail sumber projek (20 fail utama + 3 fail tambahan: SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt).
+- Semakan penuh 23 fail sumber projek (20 fail utama + 3 fail tambahan).
 - FASA 1 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa1.zip):
-  * Tambah app/src/main/java/com/muzrc/netpulseai/util/LocaleManager.kt (System / English / Melayu, English default).
-  * Kemaskini app/src/main/res/values/strings.xml (kamus penuh English untuk semua fasa).
-  * Tambah app/src/main/res/values-ms/strings.xml (kamus penuh Bahasa Melayu untuk semua fasa).
-  * Kemaskini app/src/main/java/com/muzrc/netpulseai/data/UserPreferences.kt (simpanan pilihan bahasa + labelRes).
-  * Kemaskini app/src/main/java/com/muzrc/netpulseai/NetPulseApp.kt (pembungkus locale & saluran notifikasi dwibahasa).
-  * Kemaskini app/src/main/java/com/muzrc/netpulseai/MainActivity.kt (attachBaseContext, auto-recreate tanpa loop, tab navigasi dwibahasa).
+  * Tambah util/LocaleManager.kt, res/values/strings.xml (EN default), res/values-ms/strings.xml (MS).
+  * Kemaskini data/UserPreferences.kt, NetPulseApp.kt, MainActivity.kt, PANDUAN_HANDOFF_AI.txt.
+- FASA 2 DWIBAHASA (SIAP - NetPulse-AI_Dwibahasa_Fasa2.zip):
+  * Kemaskini data/DnsPresets.kt (labelRes, descriptionRes & displayNameFor dwibahasa).
+  * Kemaskini data/ErrorLogManager.kt (labelRes & formatAllForShare dwibahasa).
+  * Kemaskini ai/SensorMonitor.kt (NetworkKind.labelRes & log ralat dwibahasa).
+  * Kemaskini data/DiagnosticJsonHelper.kt (parseImportedProfile dwibahasa + metadata appLanguage).
+  * Kemaskini network/LightweightPinger.kt (mesej ralat/timeout dwibahasa).
+  * Kemaskini ai/AdaptiveAiEngine.kt (EngineState, LearningMilestone, keputusan AI & laporan 24j/3h/7h/30h dwibahasa).
+  * Kemaskini network/AppUpdateManager.kt (mesej semak, muat turun & pengesahan SHA-256 dwibahasa).
+  * Kemaskini service/PulseForegroundService.kt (notifikasi langsung, status, log & refreshLocale dinamik).
+  * Kemaskini service/UpdateDownloadService.kt (notifikasi muat turun latar belakang dwibahasa).
   * Kemaskini PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Dwibahasa_Fasa1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub.
+- Ekstrak NetPulse-AI_Dwibahasa_Fasa2.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub.
 
 [DALAM PERANCANGAN]
-- FASA 2 DWIBAHASA (Data, Enjin AI, Rangkaian & Servis):
-  * DnsPresets.kt, ErrorLogManager.kt, SensorMonitor.kt, DiagnosticJsonHelper.kt, LightweightPinger.kt, AdaptiveAiEngine.kt, AppUpdateManager.kt, PulseForegroundService.kt, UpdateDownloadService.kt.
 - FASA 3 DWIBAHASA (ViewModel & Skrin UI):
-  * NetPulseViewModel.kt, DashboardScreen.kt, DataTrafficScreen.kt, PatternScreen.kt, SettingsScreen.kt (tambah kad pilihan bahasa System / English / Melayu).
+  * NetPulseViewModel.kt (tukar bahasa + refresh saluran notifikasi/servis + semua mesej Snackbar dwibahasa).
+  * DashboardScreen.kt, DataTrafficScreen.kt, PatternScreen.kt (semua teks kepada stringResource).
+  * SettingsScreen.kt (tambah kad pilihan bahasa System / English / Melayu + semua teks kepada stringResource).
 
 ================================================================================
 ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fasa1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Fasa 1 dwibahasa: asas bahasa System/EN/MS (English default)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Dwibahasa_Fasa2.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Fasa 2 dwibahasa: data, enjin AI, rangkaian & servis") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

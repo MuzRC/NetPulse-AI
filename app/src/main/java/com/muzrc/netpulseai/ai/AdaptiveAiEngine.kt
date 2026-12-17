@@ -1,5 +1,8 @@
 package com.muzrc.netpulseai.ai
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.AppDao
 import com.muzrc.netpulseai.data.DailyLearningSnapshotEntity
 import com.muzrc.netpulseai.data.DailyTrafficEntity
@@ -7,6 +10,7 @@ import com.muzrc.netpulseai.data.DiagnosticJsonHelper
 import com.muzrc.netpulseai.data.NetPulseSettings
 import com.muzrc.netpulseai.data.PingLogEntity
 import com.muzrc.netpulseai.data.UsagePatternEntity
+import com.muzrc.netpulseai.util.LocaleManager
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -14,18 +18,78 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class EngineState(val label: String, val shortLabel: String) {
-    STOPPED("Enjin Dihentikan", "Berhenti"),
-    ACTIVE_PEAK("Aktif Puncak (Respons Segera)", "Aktif Puncak"),
-    ACTIVE_NORMAL("Aktif Sederhana (Adaptif)", "Aktif Normal"),
-    PRE_WAKE("Pre-Wake AI (Sedia Awal 5m)", "Pre-Wake AI"),
-    WIFI_RELAXED("Mod Wi-Fi Jimat Tenaga", "Wi-Fi Jimat"),
-    ZOMBIE_RECOVERY("Pemulihan Sambungan Beku", "Pulih Talian"),
-    AI_SLEEP("Mod Tidur AI (Jimat Bateri)", "AI Sleep"),
-    DOZE_SLEEP("Tidur Doze Sistem", "Doze Sleep"),
-    THERMAL_PAUSE("Pelindung Haba Aktif", "Thermal Pause"),
-    BATTERY_ECO("Mod Jimat Bateri Rendah", "Eco Bateri"),
-    NO_NETWORK("Tiada Sambungan Internet", "Tiada Talian")
+enum class EngineState(
+    val label: String,
+    val shortLabel: String,
+    @StringRes val labelRes: Int,
+    @StringRes val shortLabelRes: Int
+) {
+    STOPPED(
+        "Engine Stopped",
+        "Stopped",
+        R.string.engine_state_stopped,
+        R.string.engine_state_stopped_short
+    ),
+    ACTIVE_PEAK(
+        "Peak Active (Instant Response)",
+        "Peak Active",
+        R.string.engine_state_active_peak,
+        R.string.engine_state_active_peak_short
+    ),
+    ACTIVE_NORMAL(
+        "Moderate Active (Adaptive)",
+        "Active Normal",
+        R.string.engine_state_active_normal,
+        R.string.engine_state_active_normal_short
+    ),
+    PRE_WAKE(
+        "AI Pre-Wake (5m Early Ready)",
+        "AI Pre-Wake",
+        R.string.engine_state_pre_wake,
+        R.string.engine_state_pre_wake_short
+    ),
+    WIFI_RELAXED(
+        "Wi-Fi Power Saver Mode",
+        "Wi-Fi Saver",
+        R.string.engine_state_wifi_relaxed,
+        R.string.engine_state_wifi_relaxed_short
+    ),
+    ZOMBIE_RECOVERY(
+        "Stalled Connection Recovery",
+        "Recovering",
+        R.string.engine_state_zombie_recovery,
+        R.string.engine_state_zombie_recovery_short
+    ),
+    AI_SLEEP(
+        "AI Sleep Mode (Battery Saver)",
+        "AI Sleep",
+        R.string.engine_state_ai_sleep,
+        R.string.engine_state_ai_sleep_short
+    ),
+    DOZE_SLEEP(
+        "System Doze Sleep",
+        "Doze Sleep",
+        R.string.engine_state_doze_sleep,
+        R.string.engine_state_doze_sleep_short
+    ),
+    THERMAL_PAUSE(
+        "Thermal Guard Active",
+        "Thermal Pause",
+        R.string.engine_state_thermal_pause,
+        R.string.engine_state_thermal_pause_short
+    ),
+    BATTERY_ECO(
+        "Low Battery Eco Mode",
+        "Battery Eco",
+        R.string.engine_state_battery_eco,
+        R.string.engine_state_battery_eco_short
+    ),
+    NO_NETWORK(
+        "No Internet Connection",
+        "No Network",
+        R.string.engine_state_no_network,
+        R.string.engine_state_no_network_short
+    )
 }
 
 data class AiDecision(
@@ -41,12 +105,42 @@ enum class LearningMilestone(
     val label: String,
     val requiredHours: Double,
     val daysWindow: Int,
-    val phaseTitle: String
+    val phaseTitle: String,
+    @StringRes val labelRes: Int,
+    @StringRes val phaseTitleRes: Int
 ) {
-    HOURS_24("24 Jam", 24.0, 1, "Fasa Pengenalan Asas (24 Jam)"),
-    DAYS_3("3 Hari", 72.0, 3, "Fasa Penyesuaian Rutin (3 Hari)"),
-    DAYS_7("7 Hari", 168.0, 7, "Fasa Kitaran Mingguan (7 Hari)"),
-    DAYS_30("30 Hari", 720.0, 30, "Fasa Profil Matang Sebulan (30 Hari)")
+    HOURS_24(
+        "24 Hours",
+        24.0,
+        1,
+        "Baseline Learning Phase (24 Hours)",
+        R.string.milestone_24h,
+        R.string.milestone_24h_phase
+    ),
+    DAYS_3(
+        "3 Days",
+        72.0,
+        3,
+        "Routine Adaptation Phase (3 Days)",
+        R.string.milestone_3d,
+        R.string.milestone_3d_phase
+    ),
+    DAYS_7(
+        "7 Days",
+        168.0,
+        7,
+        "Weekly Cycle Phase (7 Days)",
+        R.string.milestone_7d,
+        R.string.milestone_7d_phase
+    ),
+    DAYS_30(
+        "30 Days",
+        720.0,
+        30,
+        "Mature Monthly Profile Phase (30 Days)",
+        R.string.milestone_30d,
+        R.string.milestone_30d_phase
+    )
 }
 
 data class LearningInsightItem(
@@ -66,23 +160,32 @@ data class LearningReportOutput(
 )
 
 /**
- * Enjin AI Tempatan (On-Device Statistical & Adaptive Engine):
- * - Membaca 6 sensor ringan
- * - 3 Peraturan Pintar: Pre-Wake Buffer 5m, Zombie Stall Detection, dan Decay Factor
- * - Menjana output rumusan pembelajaran dinamik untuk 24 Jam, 3 Hari, 7 Hari, dan 30 Hari
+ * On-Device Statistical & Adaptive AI Engine:
+ * - Reads 6 lightweight hardware sensors
+ * - 3 Smart Rules: 5m Pre-Wake Buffer, Zombie Stall Detection, and Decay Factor
+ * - Generates localized dynamic learning insights for 24h, 3d, 7d, and 30d milestones
  */
-class AdaptiveAiEngine {
+class AdaptiveAiEngine(private val context: Context? = null) {
 
     companion object {
-        // Ambang trafik sebenar (> 24 KB dalam satu kitaran) supaya notifikasi kecil tidak menipu AI
+        // Real traffic threshold (> 24 KB per cycle) so tiny notifications don't fool AI
         private const val ACTIVE_TRAFFIC_THRESHOLD_BYTES = 24_576L
         private const val BACKGROUND_HOTSPOT_TRAFFIC_BYTES = 65_536L
         private const val ZOMBIE_TX_THRESHOLD_BYTES = 2_048L
         private const val EMA_ALPHA = 0.25f
     }
 
+    private fun locString(@StringRes resId: Int, fallback: String, vararg args: Any): String {
+        val ctx = context?.let { LocaleManager.localizedContext(it) }
+        return if (ctx != null) {
+            if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+        } else {
+            if (args.isEmpty()) fallback else String.format(Locale.US, fallback, *args)
+        }
+    }
+
     /**
-     * Tentukan tindakan enjin untuk kitaran semasa berdasarkan 6 sensor & corak 96 blok masa.
+     * Decide engine action for the current cycle based on 6 sensors & 96 time buckets.
      */
     fun evaluateDecision(
         sensor: SensorSnapshot,
@@ -91,13 +194,16 @@ class AdaptiveAiEngine {
         nextPattern: UsagePatternEntity?,
         consecutiveTimeouts: Int
     ): AiDecision {
-        // 1. Semak sambungan internet terlebih dahulu (0% guna tenaga jika tiada talian)
+        // 1. Check internet connectivity first (0% energy use if offline)
         if (!sensor.isNetworkConnected || sensor.networkKind == NetworkKind.NONE) {
             return AiDecision(
                 state = EngineState.NO_NETWORK,
                 shouldPingNow = false,
                 nextDelaySeconds = 20,
-                reason = "Tiada rangkaian aktif; enjin berehat sepenuhnya.",
+                reason = locString(
+                    R.string.decision_no_network,
+                    "No active network; engine is completely idle."
+                ),
                 bucketScore = currentPattern?.activityScore ?: 0.25f
             )
         }
@@ -105,15 +211,15 @@ class AdaptiveAiEngine {
         val currentScore = currentPattern?.activityScore ?: 0.35f
         val nextScore = nextPattern?.activityScore ?: 0.35f
 
-        // 2. Pelindung Suhu Terma (Thermal Guardrail)
+        // 2. Thermal Guardrail
         if (sensor.batteryTempC >= settings.maxTempCelsius) {
             return AiDecision(
                 state = EngineState.THERMAL_PAUSE,
                 shouldPingNow = false,
                 nextDelaySeconds = 90,
-                reason = String.format(
-                    Locale.US,
-                    "Suhu bateri %.1f°C melebihi had %.1f°C. Ping dijeda untuk sejukkan telefon.",
+                reason = locString(
+                    R.string.decision_thermal_pause,
+                    "Battery temp %1$.1f°C exceeds %2$.1f°C limit. Pinging paused to cool down.",
                     sensor.batteryTempC,
                     settings.maxTempCelsius
                 ),
@@ -121,18 +227,23 @@ class AdaptiveAiEngine {
             )
         }
 
-        // 3. Pelindung Bateri Rendah (kecuali sedang dicas)
+        // 3. Low Battery Guardrail (unless charging)
         if (!sensor.isCharging && sensor.batteryPercent <= settings.minBatteryPercent) {
             return AiDecision(
                 state = EngineState.BATTERY_ECO,
                 shouldPingNow = false,
                 nextDelaySeconds = 120,
-                reason = "Bateri ${sensor.batteryPercent}% (bawah had ${settings.minBatteryPercent}%). Mod Eco aktif.",
+                reason = locString(
+                    R.string.decision_battery_eco,
+                    "Battery at %1$d%% (below %2$d%% limit). Eco Mode active.",
+                    sensor.batteryPercent,
+                    settings.minBatteryPercent
+                ),
                 bucketScore = currentScore
             )
         }
 
-        // 4. Peraturan Pintar #2: Kesan Sambungan "Zombi" (Silent Stall)
+        // 4. Smart Rule #2: Detect "Zombie" Stalled Connections (Silent Stall)
         val hasStalledTraffic = sensor.deltaTotalTxBytes >= ZOMBIE_TX_THRESHOLD_BYTES &&
             sensor.deltaTotalRxBytes == 0L &&
             (sensor.isScreenOn || sensor.deltaTotalTxBytes >= 8_192L)
@@ -142,13 +253,16 @@ class AdaptiveAiEngine {
                 state = EngineState.ZOMBIE_RECOVERY,
                 shouldPingNow = true,
                 nextDelaySeconds = 10,
-                reason = "Dikesan laluan data beku (Tx naik tanpa Rx / timeout berturut). Menghantar denyutan pemulihan.",
+                reason = locString(
+                    R.string.decision_zombie_recovery,
+                    "Stalled data path detected (Tx rising without Rx / consecutive timeouts). Sending recovery pulse."
+                ),
                 bucketScore = currentScore,
                 isZombieTrigger = true
             )
         }
 
-        // Jika mod AI adaptif dimatikan oleh pengguna -> guna sela masa manual yang selamat
+        // If adaptive AI mode is disabled by user -> use safe manual intervals
         if (!settings.aiAdaptiveEnabled) {
             val baseInterval = if (sensor.networkKind == NetworkKind.WIFI) {
                 settings.wifiRelaxedIntervalSec
@@ -160,12 +274,15 @@ class AdaptiveAiEngine {
                 state = if (sensor.networkKind == NetworkKind.WIFI) EngineState.WIFI_RELAXED else EngineState.ACTIVE_NORMAL,
                 shouldPingNow = true,
                 nextDelaySeconds = thermalAdjusted,
-                reason = "Mod manual aktif (AI adaptif dinyahaktifkan).",
+                reason = locString(
+                    R.string.decision_manual_mode,
+                    "Manual mode active (Adaptive AI disabled)."
+                ),
                 bucketScore = currentScore
             )
         }
 
-        // 5. Peraturan Pintar #1: Pre-Wake Buffer (5 minit sebelum blok puncak)
+        // 5. Smart Rule #1: Pre-Wake Buffer (5 minutes before predicted peak block)
         val minuteInBucket = sensor.minuteOfHour % 15
         val minutesToNextBucket = 15 - minuteInBucket
         val isPreWakeWindow = settings.preWakeMinutes > 0 &&
@@ -179,12 +296,16 @@ class AdaptiveAiEngine {
                 state = EngineState.PRE_WAKE,
                 shouldPingNow = true,
                 nextDelaySeconds = interval,
-                reason = "Waktu aktif kau dijangka bermula dalam $minutesToNextBucket minit. Modem dipanaskan awal.",
+                reason = locString(
+                    R.string.decision_pre_wake,
+                    "Your active window is predicted in %1$d min. Pre-warming modem early.",
+                    minutesToNextBucket
+                ),
                 bucketScore = nextScore
             )
         }
 
-        // 6. Semak Deep Doze & Mod Tidur AI (bila skrin mati & tiada trafik hotspot/latar belakang)
+        // 6. Check Deep Doze & AI Sleep (screen off & no hotspot/background traffic)
         val hasBackgroundStreamingOrHotspot = sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES
         if (!sensor.isScreenOn && !hasBackgroundStreamingOrHotspot) {
             if (sensor.isDozeMode && currentScore < 0.50f) {
@@ -192,7 +313,10 @@ class AdaptiveAiEngine {
                     state = EngineState.DOZE_SLEEP,
                     shouldPingNow = false,
                     nextDelaySeconds = 90,
-                    reason = "Peranti dalam Deep Doze tanpa pergerakan. Enjin tidur 100%.",
+                    reason = locString(
+                        R.string.decision_doze_sleep,
+                        "Device in Deep Doze with no activity. Engine is 100% asleep."
+                    ),
                     bucketScore = currentScore
                 )
             }
@@ -201,13 +325,16 @@ class AdaptiveAiEngine {
                     state = EngineState.AI_SLEEP,
                     shouldPingNow = false,
                     nextDelaySeconds = 60,
-                    reason = "Blok masa ini biasanya waktu senyap/tidur. Menunggu skrin dihidupkan.",
+                    reason = locString(
+                        R.string.decision_ai_sleep,
+                        "This time block is usually quiet/sleep. Waiting for screen wake."
+                    ),
                     bucketScore = currentScore
                 )
             }
         }
 
-        // 7. Penentuan Sela Masa Aktif Pintar (Puncak vs Sederhana vs Wi-Fi vs Isyarat Lemah)
+        // 7. Determine Smart Active Interval (Peak vs Normal vs Wi-Fi vs Weak Signal)
         val isUserActivelyUsing = sensor.isScreenOn ||
             hasBackgroundStreamingOrHotspot ||
             sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES
@@ -223,12 +350,16 @@ class AdaptiveAiEngine {
                 state = EngineState.WIFI_RELAXED,
                 shouldPingNow = true,
                 nextDelaySeconds = finalWifi,
-                reason = "Tersambung ke Wi-Fi; sela masa dilonggarkan ke ${finalWifi}s untuk jimat bateri.",
+                reason = locString(
+                    R.string.decision_wifi_relaxed,
+                    "Connected to Wi-Fi; interval relaxed to %1$ds to save battery.",
+                    finalWifi
+                ),
                 bucketScore = currentScore
             )
         }
 
-        // Rangkaian Data Mudah Alih (4G/5G)
+        // Mobile Data Network (4G/5G)
         val isWeakSignal = sensor.signalLevel in 0..1
         val isPeakState = (currentScore >= 0.65f) ||
             (sensor.isScreenOn && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES) ||
@@ -243,16 +374,28 @@ class AdaptiveAiEngine {
 
         val finalInterval = applyPreventiveThermalThrottling(sensor, settings, currentPattern, baseMobileInterval)
         val state = if (isPeakState) EngineState.ACTIVE_PEAK else EngineState.ACTIVE_NORMAL
-        val signalNote = if (isWeakSignal) " (isyarat 4G lemah dikesan)" else ""
+        val signalNote = if (isWeakSignal) {
+            locString(R.string.decision_weak_signal_note, " (weak 4G signal detected)")
+        } else ""
 
         return AiDecision(
             state = state,
             shouldPingNow = true,
             nextDelaySeconds = finalInterval,
             reason = if (isPeakState) {
-                "Waktu puncak aktif$signalNote. Denyutan setiap ${finalInterval}s kekalkan modem bersedia."
+                locString(
+                    R.string.decision_active_peak,
+                    "Active peak window%1$s. Pulsing every %2$ds to keep modem ready.",
+                    signalNote,
+                    finalInterval
+                )
             } else {
-                "Aktiviti sederhana$signalNote. Sela masa adaptif ${finalInterval}s."
+                locString(
+                    R.string.decision_active_normal,
+                    "Moderate activity%1$s. Adaptive interval %2$ds.",
+                    signalNote,
+                    finalInterval
+                )
             },
             bucketScore = currentScore
         )
@@ -260,8 +403,8 @@ class AdaptiveAiEngine {
 
     /**
      * Preventive Thermal Throttling:
-     * Jika suhu hampir mencapai had (dalam lingkungan 2°C) atau blok masa ini memang sejarahnya panas,
-     * panjangkan sela masa awal-awal supaya telefon tidak sempat panas melampau.
+     * If temperature approaches the limit (within ~2°C) or this time bucket is historically warm,
+     * stretch the interval early to prevent overheating.
      */
     private fun applyPreventiveThermalThrottling(
         sensor: SensorSnapshot,
@@ -281,7 +424,7 @@ class AdaptiveAiEngine {
     }
 
     /**
-     * Kemas kini skor pembelajaran blok 15 minit (Exponential Moving Average) secara ringan.
+     * Lightly update 15-minute bucket learning score (Exponential Moving Average).
      */
     fun computeUpdatedPattern(
         existing: UsagePatternEntity?,
@@ -296,7 +439,6 @@ class AdaptiveAiEngine {
             bucketIndex = sensor.bucketIndex
         )
 
-        // Kira pemerhatian aktiviti semasa (0.0 .. 1.0)
         val observedScore = when {
             sensor.isScreenOn && sensor.deltaTotalBytes >= ACTIVE_TRAFFIC_THRESHOLD_BYTES -> 1.0f
             sensor.deltaTotalBytes >= BACKGROUND_HOTSPOT_TRAFFIC_BYTES -> 0.85f
@@ -350,7 +492,7 @@ class AdaptiveAiEngine {
     }
 
     /**
-     * Jana atau kemas kini snapshot harian (untuk sejarah 24 Jam, 3 Hari, 7 Hari, 30 Hari).
+     * Create or update daily learning snapshot (for 24h, 3d, 7d, 30d history).
      */
     suspend fun refreshDailySnapshot(
         dao: AppDao,
@@ -395,7 +537,6 @@ class AdaptiveAiEngine {
         val (peakStart, peakEnd) = findContiguousWindow(dayPatterns, high = true)
         val (quietStart, quietEnd) = findContiguousWindow(dayPatterns, high = false)
 
-        // Cari jam terbaik & terburuk daripada log hari ini
         val byHour = validLogs.groupBy {
             java.time.Instant.ofEpochMilli(it.timestamp)
                 .atZone(java.time.ZoneId.systemDefault()).hour
@@ -438,8 +579,8 @@ class AdaptiveAiEngine {
     }
 
     /**
-     * Menjana teks rumusan dinamik "Apa Yang AI Sudah Belajar" bagi 24 Jam, 3 Hari, 7 Hari, dan 30 Hari.
-     * Tidak pernah mereka-reka output jika tempoh sebenar belum mencukupi.
+     * Generates dynamic "What AI Has Learned" summaries for 24h, 3d, 7d, and 30d.
+     * Never fabricates insights if elapsed learning time is insufficient.
      */
     fun generateMilestoneOutput(
         milestone: LearningMilestone,
@@ -460,27 +601,44 @@ class AdaptiveAiEngine {
 
         if (!hasEnoughData) {
             val elapsedFormatted = if (elapsedHours < 24.0) {
-                String.format(Locale.US, "%.1f jam", elapsedHours)
+                locString(R.string.unit_hours_fmt, "%1$.1f hrs", elapsedHours)
             } else {
-                String.format(Locale.US, "%.1f hari", elapsedHours / 24.0)
+                locString(R.string.unit_days_fmt, "%1$.1f days", elapsedHours / 24.0)
             }
-            val targetLabel = milestone.label
+            val targetLabel = locString(milestone.labelRes, milestone.label)
             val pct = (progress * 100f).roundToInt()
 
             return LearningReportOutput(
                 milestone = milestone,
                 isUnlocked = false,
                 progressFraction = progress,
-                progressSummary = "Mengumpul data: $elapsedFormatted / $targetLabel ($pct% selesai)",
-                headline = "Belum Cukup Tempoh untuk Analisis $targetLabel",
+                progressSummary = locString(
+                    R.string.report_locked_progress,
+                    "Collecting data: %1$s / %2$s (%3$d%% done)",
+                    elapsedFormatted,
+                    targetLabel,
+                    pct
+                ),
+                headline = locString(
+                    R.string.report_locked_headline,
+                    "Not Enough Time for %1$s Analysis",
+                    targetLabel
+                ),
                 confidencePercent = (pct * 0.6f).roundToInt().coerceAtMost(50),
                 insights = listOf(
                     LearningInsightItem(
-                        heading = "Status Pembelajaran Semasa",
-                        detail = "AI sedang memerhati corak trafik data, skrin, dan kestabilan talian secara senyap. Rumusan $targetLabel akan terbuka automatik selepas cukup tempoh supaya hasil tepat dan tidak meneka."
+                        heading = locString(R.string.report_locked_heading, "Current Learning Status"),
+                        detail = locString(
+                            R.string.report_locked_detail,
+                            "AI is quietly observing your traffic patterns, screen state, and connection stability. The %1$s summary unlocks automatically once enough time elapses for accurate, non-guessed insights.",
+                            targetLabel
+                        )
                     )
                 ),
-                aiActionNote = "Biarkan servis NetPulse AI aktif seperti biasa untuk lengkapkan kitaran pembelajaran."
+                aiActionNote = locString(
+                    R.string.report_locked_action,
+                    "Keep the NetPulse AI service running normally to complete the learning cycle."
+                )
             )
         }
 
@@ -520,36 +678,59 @@ class AdaptiveAiEngine {
 
         val peakText = if (pStart >= 0) {
             "${DiagnosticJsonHelper.formatBucketTime(pStart)}–${DiagnosticJsonHelper.formatBucketTime(pEnd)}"
-        } else "Masih mengenal pasti blok puncak"
+        } else locString(R.string.report_24h_peak_identifying, "Still identifying peak blocks")
+
         val quietText = if (qStart >= 0) {
             "${DiagnosticJsonHelper.formatBucketTime(qStart)}–${DiagnosticJsonHelper.formatBucketTime(qEnd)}"
-        } else "Tiada tempoh senyap panjang direkodkan"
+        } else locString(R.string.report_24h_quiet_none, "No long quiet periods recorded")
 
         val items = listOf(
-            LearningInsightItem("Waktu Puncak Dikesan", "$peakText (aliran trafik & skrin paling tinggi)."),
-            LearningInsightItem("Waktu Senyap / Tidur", "$quietText (mod AI Sleep / Doze aktif)."),
             LearningInsightItem(
-                "Kestabilan Rangkaian",
-                "Purata ping ${avgPing} ms. $zombieCount insiden sambungan beku dipulihkan secara automatik."
+                locString(R.string.report_24h_insight_peak_h, "Detected Peak Hours"),
+                locString(R.string.report_24h_insight_peak_d, "%1$s (highest traffic & screen activity).", peakText)
             ),
             LearningInsightItem(
-                "Status Haba & Bateri",
-                String.format(
-                    Locale.US,
-                    "Suhu purata %.1f°C (maksimum %.1f°C). Pelindung haba diaktifkan %d kali.",
-                    avgTemp, maxTemp, thermalCount
+                locString(R.string.report_24h_insight_quiet_h, "Quiet / Sleep Hours"),
+                locString(R.string.report_24h_insight_quiet_d, "%1$s (AI Sleep / Doze mode active).", quietText)
+            ),
+            LearningInsightItem(
+                locString(R.string.report_24h_insight_net_h, "Network Stability"),
+                locString(
+                    R.string.report_24h_insight_net_d,
+                    "Average ping %1$d ms. %2$d stalled connection incidents auto-recovered.",
+                    avgPing,
+                    zombieCount
+                )
+            ),
+            LearningInsightItem(
+                locString(R.string.report_24h_insight_temp_h, "Thermal & Battery Status"),
+                locString(
+                    R.string.report_24h_insight_temp_d,
+                    "Avg temp %1$.1f°C (max %2$.1f°C). Thermal guard triggered %3$d times.",
+                    avgTemp,
+                    maxTemp,
+                    thermalCount
                 )
             )
         )
 
-        val action = "AI melaras sela masa ping kepada ${settings.peakIntervalSec}s pada waktu aktif dan menghentikan ping pada waktu senyap ($quietText)."
+        val action = locString(
+            R.string.report_24h_action,
+            "AI tuned ping interval to %1$ds during active hours and paused pings during quiet hours (%2$s).",
+            settings.peakIntervalSec,
+            quietText
+        )
 
         return LearningReportOutput(
             milestone = LearningMilestone.HOURS_24,
             isUnlocked = true,
             progressFraction = 1f,
-            progressSummary = "Lengkap 24 Jam • ${logs24h.size} sampel rangkaian",
-            headline = "Ringkasan 24 Jam Pertama",
+            progressSummary = locString(
+                R.string.report_24h_progress,
+                "24 Hours Complete • %1$d network samples",
+                logs24h.size
+            ),
+            headline = locString(R.string.report_24h_headline, "First 24-Hour Summary"),
             confidencePercent = confidence,
             insights = items,
             aiActionNote = action
@@ -579,33 +760,65 @@ class AdaptiveAiEngine {
             val startMin = pStart * 15
             val wakeMin = (startMin - settings.preWakeMinutes).coerceAtLeast(0)
             val wakeStr = String.format(Locale.US, "%02d:%02d", wakeMin / 60, wakeMin % 60)
-            "Aktiviti konsisten bermula sekitar ${DiagnosticJsonHelper.formatBucketTime(pStart)}. Enjin mula bersedia awal jam $wakeStr (${settings.preWakeMinutes} minit lebih awal)."
+            locString(
+                R.string.report_3d_prewake_found,
+                "Consistent activity starts around %1$s. Engine pre-warms at %2$s (%3$d min early).",
+                DiagnosticJsonHelper.formatBucketTime(pStart),
+                wakeStr,
+                settings.preWakeMinutes
+            )
         } else {
-            "Corak bangun konsisten sedang diperhalusi berdasarkan 3 hari terkini."
+            locString(
+                R.string.report_3d_prewake_refining,
+                "Consistent wake-up pattern is being refined from the last 3 days."
+            )
         }
 
         val avgInterval = snapshots.map { it.avgIntervalSec }.average().takeIf { !it.isNaN() }?.roundToInt() ?: settings.peakIntervalSec
 
         val items = listOf(
-            LearningInsightItem("Jadual Bangun Awal (Pre-Wake)", preWakeText),
             LearningInsightItem(
-                "Profil Rangkaian 3 Hari",
-                "$mobilePct% Data Mudah Alih (purata ${mobileAvgMs} ms) • $wifiPct% Wi-Fi (purata ${wifiAvgMs} ms)."
+                locString(R.string.report_3d_insight_prewake_h, "Early Wake Schedule (Pre-Wake)"),
+                preWakeText
             ),
             LearningInsightItem(
-                "Kesan Penjimatan Tenaga",
-                String.format(Locale.US, "AI telah menidurkan enjin selama %.1f jam dalam 3 hari tanpa mengganggu respons internet.", totalSleepHours)
+                locString(R.string.report_3d_insight_net_h, "3-Day Network Profile"),
+                locString(
+                    R.string.report_3d_insight_net_d,
+                    "%1$d%% Mobile Data (avg %2$d ms) • %3$d%% Wi-Fi (avg %4$d ms).",
+                    mobilePct,
+                    mobileAvgMs,
+                    wifiPct,
+                    wifiAvgMs
+                )
+            ),
+            LearningInsightItem(
+                locString(R.string.report_3d_insight_power_h, "Power Saving Impact"),
+                locString(
+                    R.string.report_3d_insight_power_d,
+                    "AI put the engine to sleep for %1$.1f hours over 3 days without hurting responsiveness.",
+                    totalSleepHours
+                )
             )
         )
 
-        val action = "Sela masa purata ditala sekitar ${avgInterval}s pada 4G dan dilonggarkan ke ${settings.wifiRelaxedIntervalSec}s apabila bersambung ke Wi-Fi."
+        val action = locString(
+            R.string.report_3d_action,
+            "Average interval tuned around %1$ds on 4G and relaxed to %2$ds on Wi-Fi.",
+            avgInterval,
+            settings.wifiRelaxedIntervalSec
+        )
 
         return LearningReportOutput(
             milestone = LearningMilestone.DAYS_3,
             isUnlocked = true,
             progressFraction = 1f,
-            progressSummary = "Lengkap 3 Hari • ${snapshots.size} hari direkodkan",
-            headline = "Corak Rutin 3 Hari Terkini",
+            progressSummary = locString(
+                R.string.report_3d_progress,
+                "3 Days Complete • %1$d days recorded",
+                snapshots.size
+            ),
+            headline = locString(R.string.report_3d_headline, "Last 3-Day Routine Pattern"),
             confidencePercent = confidence,
             insights = items,
             aiActionNote = action
@@ -624,8 +837,9 @@ class AdaptiveAiEngine {
         val (wdStart, wdEnd) = findContiguousWindow(weekdayP, high = true)
         val (weStart, weEnd) = findContiguousWindow(weekendP, high = true)
 
-        val wdLabel = if (wdStart >= 0) "${DiagnosticJsonHelper.formatBucketTime(wdStart)}–${DiagnosticJsonHelper.formatBucketTime(wdEnd)}" else "Belum cukup sampel"
-        val weLabel = if (weStart >= 0) "${DiagnosticJsonHelper.formatBucketTime(weStart)}–${DiagnosticJsonHelper.formatBucketTime(weEnd)}" else "Belum cukup sampel"
+        val insufficientLabel = locString(R.string.report_7d_insufficient_samples, "Not enough samples yet")
+        val wdLabel = if (wdStart >= 0) "${DiagnosticJsonHelper.formatBucketTime(wdStart)}–${DiagnosticJsonHelper.formatBucketTime(wdEnd)}" else insufficientLabel
+        val weLabel = if (weStart >= 0) "${DiagnosticJsonHelper.formatBucketTime(weStart)}–${DiagnosticJsonHelper.formatBucketTime(weEnd)}" else insufficientLabel
 
         val totalActive = snapshots.sumOf { it.activeMinutes }
         val totalSleep = snapshots.sumOf { it.sleepMinutes }
@@ -642,29 +856,64 @@ class AdaptiveAiEngine {
 
         val worstHotspot = patterns.filter { it.timeoutCount > 0 }.maxByOrNull { it.timeoutCount }
         val hotspotText = if (worstHotspot != null) {
-            "Timeout paling kerap sekitar ${DiagnosticJsonHelper.formatBucketTime(worstHotspot.bucketIndex)} (kadar gagal mingguan $failRate%)."
+            locString(
+                R.string.report_7d_hotspot_found,
+                "Most frequent timeouts around %1$s (weekly failure rate %2$.1f%%).",
+                DiagnosticJsonHelper.formatBucketTime(worstHotspot.bucketIndex),
+                failRate
+            )
         } else {
-            "Talian sangat stabil sepanjang minggu (kadar gagal cuma $failRate%)."
+            locString(
+                R.string.report_7d_hotspot_stable,
+                "Connection stayed very stable all week (failure rate only %1$.1f%%).",
+                failRate
+            )
         }
 
         val items = listOf(
-            LearningInsightItem("Hari Bekerja vs Hujung Minggu", "Hari bekerja puncak: $wdLabel. Hujung minggu puncak: $weLabel."),
-            LearningInsightItem("Kecekapan Tenaga & Data", "Enjin berada dalam mod jimat (AI Sleep/Doze) sebanyak $sleepRatio% masa, dengan penggunaan data ping cuma $pingKb7d KB seminggu."),
-            LearningInsightItem("Rekod Gangguan Talian", hotspotText)
+            LearningInsightItem(
+                locString(R.string.report_7d_insight_days_h, "Weekdays vs Weekends"),
+                locString(
+                    R.string.report_7d_insight_days_d,
+                    "Weekday peak: %1$s. Weekend peak: %2$s.",
+                    wdLabel,
+                    weLabel
+                )
+            ),
+            LearningInsightItem(
+                locString(R.string.report_7d_insight_eff_h, "Power & Data Efficiency"),
+                locString(
+                    R.string.report_7d_insight_eff_d,
+                    "Engine spent %1$d%% of time in power-saving mode (AI Sleep/Doze), using only %2$.1f KB of ping data per week.",
+                    sleepRatio,
+                    pingKb7d
+                )
+            ),
+            LearningInsightItem(
+                locString(R.string.report_7d_insight_issue_h, "Connection Disruption Log"),
+                hotspotText
+            )
         )
 
         val recommendation = if (failRate >= 5.0) {
-            "Kadar timeout melebihi 5%. Disyorkan jalankan 'Uji Semua DNS' dalam Tetapan pada waktu malam untuk pilih laluan terpantas."
+            locString(
+                R.string.report_7d_rec_high_fail,
+                "Timeout rate exceeds 5%. Run 'Test All DNS' in Settings during evening hours to pick the fastest route."
+            )
         } else {
-            "Tetapan suhu (${settings.maxTempCelsius}°C) dan DNS semasa berada pada tahap optimum untuk kitaran mingguan kau."
+            locString(
+                R.string.report_7d_rec_optimal,
+                "Current thermal limit (%1$.1f°C) and DNS settings are optimal for your weekly cycle.",
+                settings.maxTempCelsius
+            )
         }
 
         return LearningReportOutput(
             milestone = LearningMilestone.DAYS_7,
             isUnlocked = true,
             progressFraction = 1f,
-            progressSummary = "Lengkap 7 Hari • Kitaran Mingguan",
-            headline = "Analisis Mingguan Penuh (7 Hari)",
+            progressSummary = locString(R.string.report_7d_progress, "7 Days Complete • Weekly Cycle"),
+            headline = locString(R.string.report_7d_headline, "Full Weekly Analysis (7 Days)"),
             confidencePercent = confidence,
             insights = items,
             aiActionNote = recommendation
@@ -677,7 +926,6 @@ class AdaptiveAiEngine {
         snapshots: List<DailyLearningSnapshotEntity>,
         confidence: Int
     ): LearningReportOutput {
-        // Kesan anjakan jadual/syif: bandingkan puncak 7 hari terkini vs 7-30 hari lepas
         val recent7 = snapshots.take(7).filter { it.peakStartBucket >= 0 }
         val older = snapshots.drop(7).filter { it.peakStartBucket >= 0 }
         val shiftText = if (recent7.isNotEmpty() && older.isNotEmpty()) {
@@ -686,16 +934,23 @@ class AdaptiveAiEngine {
             val diffHours = ((recentAvgBucket - olderAvgBucket) * 15.0) / 60.0
             if (abs(diffHours) >= 1.0) {
                 val sign = if (diffHours > 0) "+" else ""
-                String.format(
-                    Locale.US,
-                    "Dikesan anjakan jadual aktif sebanyak %s%.1f jam pada minggu terkini (kemungkinan tukar jadual/syif). Pemberat AI (Decay Factor) telah menyesuaikan diri.",
-                    sign, diffHours
+                locString(
+                    R.string.report_30d_shift_detected,
+                    "Detected an active schedule shift of %1$s%2$.1f hours in the past week (possible shift/routine change). AI Decay Factor has adapted.",
+                    sign,
+                    diffHours
                 )
             } else {
-                "Rutin harian kekal sangat konsisten sepanjang 30 hari tanpa anjakan besar."
+                locString(
+                    R.string.report_30d_shift_consistent,
+                    "Daily routine stayed highly consistent across 30 days with no major shifts."
+                )
             }
         } else {
-            "Profil 30 hari stabil dan pemberat AI sentiasa mengutamakan 7 hari terkini."
+            locString(
+                R.string.report_30d_shift_stable,
+                "30-day profile is stable and AI weighting prioritizes the latest 7 days."
+            )
         }
 
         val bestHour = snapshots.filter { it.bestHour >= 0 }
@@ -704,19 +959,57 @@ class AdaptiveAiEngine {
             .groupingBy { it.worstHour }.eachCount().maxByOrNull { it.value }?.key
 
         val qualityText = buildString {
-            append(if (bestHour != null) "Masa paling lancar sekitar ${String.format(Locale.US, "%02d:00", bestHour)}. " else "")
-            append(if (worstHour != null) "Masa paling sesak sekitar ${String.format(Locale.US, "%02d:00", worstHour)}." else "Kualiti talian seimbang sepanjang hari.")
+            if (bestHour != null) {
+                val bestStr = String.format(Locale.US, "%02d:00", bestHour)
+                append(
+                    locString(
+                        R.string.report_30d_best_hour,
+                        "Smoothest period around %1$s.",
+                        bestStr
+                    ).trimEnd()
+                )
+                append(" ")
+            }
+            if (worstHour != null) {
+                val worstStr = String.format(Locale.US, "%02d:00", worstHour)
+                append(
+                    locString(
+                        R.string.report_30d_worst_hour,
+                        "Most congested period around %1$s.",
+                        worstStr
+                    )
+                )
+            } else {
+                append(
+                    locString(
+                        R.string.report_30d_balanced,
+                        "Line quality remained balanced throughout the day."
+                    )
+                )
+            }
         }
 
         val totalZombies = snapshots.sumOf { it.zombieRecoveryCount }
         val totalThermal = snapshots.sumOf { it.thermalPauseCount }
 
         val items = listOf(
-            LearningInsightItem("Pengesanan Anjakan Jadual / Syif", shiftText),
-            LearningInsightItem("Peta Kualiti Talian Sebulan", qualityText),
             LearningInsightItem(
-                "Statistik Perlindungan 30 Hari",
-                "$totalZombies sambungan beku berjaya dipulihkan dan $totalThermal kali pelindung haba menyelamatkan telefon daripada melebihi ${settings.maxTempCelsius}°C."
+                locString(R.string.report_30d_insight_shift_h, "Schedule / Shift Change Detection"),
+                shiftText
+            ),
+            LearningInsightItem(
+                locString(R.string.report_30d_insight_quality_h, "Monthly Connection Quality Map"),
+                qualityText
+            ),
+            LearningInsightItem(
+                locString(R.string.report_30d_insight_protect_h, "30-Day Protection Stats"),
+                locString(
+                    R.string.report_30d_insight_protect_d,
+                    "%1$d stalled connections recovered and thermal guard protected your phone %2$d times from exceeding %3$.1f°C.",
+                    totalZombies,
+                    totalThermal,
+                    settings.maxTempCelsius
+                )
             )
         )
 
@@ -724,11 +1017,18 @@ class AdaptiveAiEngine {
             milestone = LearningMilestone.DAYS_30,
             isUnlocked = true,
             progressFraction = 1f,
-            progressSummary = "Profil Matang 30 Hari • ${snapshots.size} hari direkodkan",
-            headline = "Profil Matang Sebulan (30 Hari)",
+            progressSummary = locString(
+                R.string.report_30d_progress,
+                "Mature 30-Day Profile • %1$d days recorded",
+                snapshots.size
+            ),
+            headline = locString(R.string.report_30d_headline, "Mature Monthly Profile (30 Days)"),
             confidencePercent = confidence,
             insights = items,
-            aiActionNote = "Model AI tempatan sudah matang sepenuhnya. Kau boleh tekan 'Export Laporan AI (.json)' di tab Utama untuk analisis mendalam bersama Gemini."
+            aiActionNote = locString(
+                R.string.report_30d_action,
+                "On-device AI model is fully mature. Tap 'Copy Log' or 'Share .json' in the Home tab for deep tuning with Gemini."
+            )
         )
     }
 
@@ -748,7 +1048,7 @@ class AdaptiveAiEngine {
     }
 
     /**
-     * Cari julat blok 15 minit berturut-turut yang paling aktif (high=true) atau paling senyap (high=false).
+     * Find the longest contiguous 15-minute bucket window that is peak (high=true) or quiet (high=false).
      */
     private fun findContiguousWindow(
         patterns: List<UsagePatternEntity>,

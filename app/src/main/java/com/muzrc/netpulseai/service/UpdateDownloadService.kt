@@ -20,6 +20,7 @@ import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.network.AppUpdateManager
 import com.muzrc.netpulseai.network.UpdateInfo
+import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,10 +51,10 @@ sealed class UpdateDownloadState {
 }
 
 /**
- * Servis Latar Belakang Khas untuk Muat Turun Kemaskini APK:
- * - Kekal memuat turun dengan lancar walaupun skrin telefon dimatikan (ForegroundService + PARTIAL_WAKE_LOCK)
- * - Mengesahkan saiz bait sebenar & SHA-256 menerusi AppUpdateManager (elak saiz berganda)
- * - Melancarkan pemasang APK automatik selepas selesai serta memaparkan notifikasi ketik-untuk-pasang
+ * Dedicated Background Service for APK Update Downloads:
+ * - Continues downloading smoothly even with the screen turned off (ForegroundService + PARTIAL_WAKE_LOCK)
+ * - Verifies exact byte size & SHA-256 via AppUpdateManager
+ * - Launches the APK installer automatically upon completion and posts a tap-to-install notification
  */
 class UpdateDownloadService : Service() {
 
@@ -64,8 +65,15 @@ class UpdateDownloadService : Service() {
     private var downloadJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
+    private fun loc(): Context = LocaleManager.localizedContext(this)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        LocaleManager.init(this)
         ErrorLogManager.init(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         updateManager = (application as NetPulseApp).updateManager
@@ -86,7 +94,7 @@ class UpdateDownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        // Elak dua proses muat turun serentak yang boleh merosakkan fail APK
+        // Prevent concurrent downloads that could corrupt the APK file
         if (downloadJob?.isActive == true) {
             return START_NOT_STICKY
         }
@@ -151,13 +159,13 @@ class UpdateDownloadService : Service() {
                         )
                         postInstallReadyNotification(info.versionName, verifiedFile, verifiedSize)
 
-                        // Lancarkan pemasang APK serta-merta jika kebenaran sudah diberikan
+                        // Launch APK installer immediately if permission is granted
                         if (updateManager.canRequestPackageInstalls()) {
                             updateManager.launchApkInstaller(verifiedFile)
                         }
                     },
                     onFailure = { err ->
-                        val msg = err.localizedMessage ?: "Muat turun kemaskini gagal."
+                        val msg = err.localizedMessage ?: loc().getString(R.string.update_dl_failed_generic)
                         ErrorLogManager.log(
                             ErrorCategory.UPDATE,
                             "UpdateDownloadService",
@@ -191,6 +199,7 @@ class UpdateDownloadService : Service() {
         downloadedBytes: Long,
         totalBytes: Long
     ): Notification {
+        val locCtx = loc()
         val openAppIntent = PendingIntent.getActivity(
             this,
             10,
@@ -201,14 +210,19 @@ class UpdateDownloadService : Service() {
         )
 
         val sizeLabel = if (totalBytes > 0L) {
-            "${formatMb(downloadedBytes)} / ${formatMb(totalBytes)} ($percent%)"
+            locCtx.getString(
+                R.string.notif_dl_progress_sized,
+                formatMb(downloadedBytes),
+                formatMb(totalBytes),
+                percent
+            )
         } else {
-            "${formatMb(downloadedBytes)} dimuat turun..."
+            locCtx.getString(R.string.notif_dl_progress_unknown, formatMb(downloadedBytes))
         }
 
         return NotificationCompat.Builder(this, NetPulseApp.CHANNEL_UPDATE_PROGRESS)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Memuat turun NetPulse AI v$versionName")
+            .setContentTitle(locCtx.getString(R.string.notif_dl_progress_title, versionName))
             .setContentText(sizeLabel)
             .setProgress(100, percent, totalBytes <= 0L)
             .setContentIntent(openAppIntent)
@@ -219,6 +233,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun postInstallReadyNotification(versionName: String, apkFile: File, sizeBytes: Long) {
+        val locCtx = loc()
         val installIntent = updateManager.createInstallApkIntent(apkFile)
         val pendingInstall = PendingIntent.getActivity(
             this,
@@ -229,8 +244,8 @@ class UpdateDownloadService : Service() {
 
         val notif = NotificationCompat.Builder(this, NetPulseApp.CHANNEL_UPDATE_COMPLETE)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("NetPulse AI v$versionName sedia dipasang")
-            .setContentText("Disahkan (${formatMb(sizeBytes)} • SHA-256 sah). Ketik untuk pasang.")
+            .setContentTitle(locCtx.getString(R.string.notif_dl_ready_title, versionName))
+            .setContentText(locCtx.getString(R.string.notif_dl_ready_text, formatMb(sizeBytes)))
             .setContentIntent(pendingInstall)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -240,9 +255,10 @@ class UpdateDownloadService : Service() {
     }
 
     private fun postFailedNotification(reason: String) {
+        val locCtx = loc()
         val notif = NotificationCompat.Builder(this, NetPulseApp.CHANNEL_UPDATE_COMPLETE)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Muat turun NetPulse AI gagal")
+            .setContentTitle(locCtx.getString(R.string.notif_dl_failed_title))
             .setContentText(reason)
             .setAutoCancel(true)
             .build()
@@ -258,7 +274,7 @@ class UpdateDownloadService : Service() {
                 "NetPulseAI::UpdateDownloadWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                // Had keselamatan maksimum 15 minit supaya tidak pernah terlekat
+                // 15-minute safety cap so wakelock never gets stuck
                 acquire(15 * 60 * 1000L)
             }
         }

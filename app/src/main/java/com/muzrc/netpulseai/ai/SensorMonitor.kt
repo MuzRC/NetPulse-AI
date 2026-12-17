@@ -10,18 +10,24 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import androidx.annotation.StringRes
+import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UsagePatternEntity
+import com.muzrc.netpulseai.util.LocaleManager
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-enum class NetworkKind(val label: String) {
-    NONE("Tiada Rangkaian"),
-    WIFI("Wi-Fi"),
-    MOBILE("Data Mudah Alih"),
-    OTHER("Lain-lain")
+enum class NetworkKind(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    NONE("No Network", R.string.net_kind_none),
+    WIFI("Wi-Fi", R.string.net_kind_wifi),
+    MOBILE("Mobile Data", R.string.net_kind_mobile),
+    OTHER("Other", R.string.net_kind_other)
 }
 
 data class SensorSnapshot(
@@ -36,7 +42,7 @@ data class SensorSnapshot(
     val isDozeMode: Boolean,
     val networkKind: NetworkKind,
     val isNetworkConnected: Boolean,
-    val signalLevel: Int, // 0..4 (-1 jika tidak diketahui)
+    val signalLevel: Int, // 0..4 (-1 if unknown)
     val batteryTempC: Float,
     val batteryPercent: Int,
     val isCharging: Boolean,
@@ -51,13 +57,13 @@ data class SensorSnapshot(
 }
 
 /**
- * Pemantau 6 sensor perkakasan ultra-ringan Android tanpa kebenaran lokasi/GPS:
- * 1. Jenis & kekuatan isyarat rangkaian (ConnectivityManager)
- * 2. Konteks masa & hari bekerja/cuti (LocalDateTime)
- * 3. Status pengecasan & paras bateri (BatteryManager)
- * 4. Status skrin & Deep Doze (PowerManager)
- * 5. Kadar aliran data sebenar Rx/Tx (TrafficStats)
- * 6. Suhu terma bateri masa nyata (BatteryManager)
+ * Monitors 6 ultra-lightweight Android hardware sensors without location/GPS permissions:
+ * 1. Network type & signal strength (ConnectivityManager)
+ * 2. Time context & weekday/weekend (LocalDateTime)
+ * 3. Charging status & battery level (BatteryManager)
+ * 4. Screen state & Deep Doze (PowerManager)
+ * 5. Real-time Rx/Tx traffic delta (TrafficStats)
+ * 6. Real-time battery thermal temperature (BatteryManager)
  */
 class SensorMonitor(private val context: Context) {
 
@@ -94,17 +100,17 @@ class SensorMonitor(private val context: Context) {
         }
         val bucketIndex = ((now.hour * 60 + now.minute) / 15).coerceIn(0, 95)
 
-        // Sensor 4: Skrin & Doze Mode
+        // Sensor 4: Screen & Doze Mode
         val isScreenOn = runCatching { powerManager.isInteractive }.getOrDefault(false)
         val isDozeMode = runCatching { powerManager.isDeviceIdleMode }.getOrDefault(false)
 
-        // Sensor 1: Rangkaian & Kekuatan Isyarat
+        // Sensor 1: Network & Signal Strength
         val (networkKind, isConnected, signalLevel) = readNetworkState()
 
-        // Sensor 3 & 6: Bateri, Pengecasan & Suhu Terma
+        // Sensor 3 & 6: Battery, Charging & Thermal Temperature
         val (tempC, battPct, isCharging) = readBatteryState()
 
-        // Sensor 5: Delta Trafik Sebenar (TrafficStats)
+        // Sensor 5: Actual Traffic Delta (TrafficStats)
         val currentTotalRx = safeStat(TrafficStats.getTotalRxBytes())
         val currentTotalTx = safeStat(TrafficStats.getTotalTxBytes())
         val currentMobileRx = safeStat(TrafficStats.getMobileRxBytes())
@@ -133,7 +139,7 @@ class SensorMonitor(private val context: Context) {
             lastMobileTx = currentMobileTx
         }
 
-        // Anggaran Wi-Fi delta daripada jumlah keseluruhan ditolak mudah alih
+        // Estimate Wi-Fi delta from total minus mobile
         val dWifiRx = (dTotalRx - dMobileRx).coerceAtLeast(0L)
         val dWifiTx = (dTotalTx - dMobileTx).coerceAtLeast(0L)
 
@@ -200,10 +206,11 @@ class SensorMonitor(private val context: Context) {
 
             Triple(kind, true, signalLevel)
         } catch (e: Exception) {
+            val loc = LocaleManager.localizedContext(context)
             ErrorLogManager.log(
                 category = ErrorCategory.SYSTEM,
                 source = "SensorMonitor.readNetworkState",
-                message = e.localizedMessage ?: "Gagal membaca status rangkaian",
+                message = e.localizedMessage ?: loc.getString(R.string.err_read_network_state),
                 throwable = e
             )
             Triple(NetworkKind.NONE, false, -1)
@@ -252,10 +259,11 @@ class SensorMonitor(private val context: Context) {
                 Triple(tempC, pct, isCharging)
             }
         } catch (e: Exception) {
+            val loc = LocaleManager.localizedContext(context)
             ErrorLogManager.log(
                 category = ErrorCategory.SYSTEM,
                 source = "SensorMonitor.readBatteryState",
-                message = e.localizedMessage ?: "Gagal membaca suhu/paras bateri",
+                message = e.localizedMessage ?: loc.getString(R.string.err_read_battery_state),
                 throwable = e
             )
             Triple(32.0f, 100, false)
@@ -269,7 +277,7 @@ class SensorMonitor(private val context: Context) {
     private fun computePositiveDelta(previous: Long, current: Long): Long {
         if (current < previous) return 0L
         val diff = current - previous
-        // Lindungi daripada lonjakan palsu sekiranya pembilang sistem diset semula
+        // Guard against false spikes when system counters reset
         return if (diff > 500_000_000L) 0L else diff
     }
 }
