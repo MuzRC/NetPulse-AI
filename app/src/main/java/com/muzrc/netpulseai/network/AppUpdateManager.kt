@@ -229,8 +229,7 @@ class AppUpdateManager(private val context: Context) {
                     ErrorCategory.UPDATE,
                     "AppUpdateManager.verifySha256",
                     msg,
-                    "Expected=${info.expectedSha256}
-Actual=$computedSha256"
+                    "Expected=${info.expectedSha256}\nActual=$computedSha256"
                 )
                 return@withContext Result.failure(IllegalStateException(msg))
             }
