@@ -1,12 +1,12 @@
 {
-  "versionCode": 17,
-  "versionName": "1.0.17",
-  "latestVersion": "1.0.17",
-  "fileName": "NetPulse-AI-v1.0.17-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.17/NetPulse-AI-v1.0.17-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.17/NetPulse-AI-v1.0.17-signed.apk",
-  "size": 1675575,
-  "sha256": "eee818ea4746e3c070e0be934af6e7030e8b27191bfea8e342ed44cc07af8b3e",
-  "releaseNotes": "- Fasa 1 dwibahasa: asas bahasa System/EN/MS (English default)\n- Tambah PANDUAN_HANDOFF_AI.txt\n- chore: kemaskini version.json ke v1.0.14 (build 14) [skip ci]",
+  "versionCode": 22,
+  "versionName": "1.0.22",
+  "latestVersion": "1.0.22",
+  "fileName": "NetPulse-AI-v1.0.22-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.22/NetPulse-AI-v1.0.22-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.22/NetPulse-AI-v1.0.22-signed.apk",
+  "size": 1737015,
+  "sha256": "c6c2625a83f1743e5b8bcb999baf86761192c4cb8809c2c2572de063ae5e1ebc",
+  "releaseNotes": "- Baiki format fallback string AdaptiveAiEngine (buang konflik template Kotlin)\n- Baiki ralat escape string AppUpdateManager & regex IPv4 DnsPresets\n- Fasa 3 dwibahasa: ViewModel, skrin UI & pemilih bahasa System/EN/MS\n- Fasa 2 dwibahasa: data, enjin AI, rangkaian & servis\n- chore: kemaskini version.json ke v1.0.17 (build 17) [skip ci]",
   "updatedAt": "2026-12-17"
 }
