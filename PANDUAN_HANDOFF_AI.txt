@@ -1,21 +1,23 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-17 (Hotfix Escape Build #1 untuk Patch DNS & Tetapan Siap)
+Kemaskini Terakhir: 2026-12-28 (Fasa 1: Enjin Teras Auto Private DNS & WRITE_SECURE_SETTINGS)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
-1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
-2. Hanya bagi link download zip dalam chat dan jangan tunjuk kod. Fail panduan AI teks juga perlu dikemaskini setiap kali fail zip dijana.
-3. Jangan jana kod tanpa arahan.
-4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
-5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
-6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
-7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder ZIP sekali dengan laluan fail yang tepat.
+2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks juga perlu dikemaskini setiap kali fail ZIP dijana.
+3. Jangan jana kod tanpa arahan daripada pengguna.
+4. Bagi arahan Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail melalui Termux.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan Termux untuk menyalin fail ke folder berasingan di dalam folder Download telefon (contohnya /sdcard/Download/semakan1/).
+6. Jika kerja jana fail terlalu panjang, sentiasa guna cara jana berfasa dan maklumkan kepada pengguna. Semasa kerja berfasa, jangan jana semula fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
+7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
+8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
+9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
 
 Arahan ini dilarang dipadam.
 
 ================================================================================
-STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA ADA FAIL DIPADAM ATAU DIUBAH)
+STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 ================================================================================
 .
 ├── .github
@@ -31,45 +33,46 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 │       └── main
 │           ├── AndroidManifest.xml
 │           ├── java
-│           │   └── com
-│           │       └── muzrc
-│           │           └── netpulseai
-│           │               ├── MainActivity.kt
-│           │               ├── NetPulseApp.kt
-│           │               ├── ai
-│           │               │   ├── AdaptiveAiEngine.kt
-│           │               │   ├── DailyTrainerWorker.kt
-│           │               │   └── SensorMonitor.kt
-│           │               ├── data
-│           │               │   ├── AppDao.kt
-│           │               │   ├── AppDatabase.kt
-│           │               │   ├── DiagnosticJsonHelper.kt
-│           │               │   ├── DnsPresets.kt
-│           │               │   ├── Entities.kt
-│           │               │   ├── ErrorLogManager.kt
-│           │               │   └── UserPreferences.kt
-│           │               ├── network
-│           │               │   ├── AppUpdateManager.kt
-│           │               │   └── LightweightPinger.kt
-│           │               ├── service
-│           │               │   ├── BootReceiver.kt
-│           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt
-│           │               │   └── UpdateDownloadService.kt
-│           │               ├── ui
-│           │               │   ├── NetPulseViewModel.kt
-│           │               │   ├── components
-│           │               │   │   └── CommonWidgets.kt
-│           │               │   ├── screens
-│           │               │   │   ├── DashboardScreen.kt
-│           │               │   │   ├── DataTrafficScreen.kt
-│           │               │   │   ├── PatternScreen.kt
-│           │               │   │   └── SettingsScreen.kt
-│           │               │   └── theme
-│           │               │       ├── Color.kt
-│           │               │       └── Theme.kt
-│           │               └── util
-│           │                   └── LocaleManager.kt
+│               └── com
+│                   └── muzrc
+│                       └── netpulseai
+│                           ├── MainActivity.kt
+│                           ├── NetPulseApp.kt
+│                           ├── ai
+│                           │   ├── AdaptiveAiEngine.kt
+│                           │   ├── DailyTrainerWorker.kt
+│                           │   └── SensorMonitor.kt
+│                           ├── data
+│                           │   ├── AppDao.kt
+│                           │   ├── AppDatabase.kt
+│                           │   ├── DiagnosticJsonHelper.kt
+│                           │   ├── DnsPresets.kt
+│                           │   ├── Entities.kt
+│                           │   ├── ErrorLogManager.kt
+│                           │   └── UserPreferences.kt
+│                           ├── network
+│                           │   ├── AppUpdateManager.kt
+│                           │   ├── LightweightPinger.kt
+│                           │   └── PrivateDnsManager.kt   [DITAMBAH - Fasa 1]
+│                           ├── service
+│                           │   ├── BootReceiver.kt
+│                           │   ├── InstallResultReceiver.kt
+│                           │   ├── PulseForegroundService.kt
+│                           │   └── UpdateDownloadService.kt
+│                           ├── ui
+│                           │   ├── NetPulseViewModel.kt
+│                           │   ├── components
+│                           │   │   └── CommonWidgets.kt
+│                           │   ├── screens
+│                           │   │   ├── DashboardScreen.kt
+│                           │   │   ├── DataTrafficScreen.kt
+│                           │   │   ├── PatternScreen.kt
+│                           │   │   └── SettingsScreen.kt
+│                           │   └── theme
+│                           │       ├── Color.kt
+│                           │       └── Theme.kt
+│                           └── util
+│                               └── LocaleManager.kt
 │           └── res
 │               ├── drawable
 │               │   ├── ic_launcher_background.xml
@@ -93,8 +96,24 @@ STRUKTUR FAIL PROJEK (BERKUNCI - DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA 
 ├── settings.gradle.kts
 └── version.json
 
-27 directories, 48 files
-[Nota Struktur: Tiada fail ditambah/dipadam pada Hotfix Escape Build #1. Skema Room Database kekal tidak berubah.]
+27 directories, 49 files
+
+[REKOD PERUBAHAN FAIL - FASA 1 AUTO PRIVATE DNS]
+- DITAMBAH:
+  * app/src/main/java/com/muzrc/netpulseai/network/PrivateDnsManager.kt
+- DIUBAH:
+  * app/src/main/AndroidManifest.xml (tambah izin WRITE_SECURE_SETTINGS + xmlns:tools)
+  * app/src/main/java/com/muzrc/netpulseai/data/DnsPresets.kt (tambah dotHostname, dotFailoverHosts, validasi hostname & helper resolveDotCandidates; ipv4Regex dikekalkan)
+  * app/src/main/java/com/muzrc/netpulseai/data/UserPreferences.kt (tambah tetapan optional auto Private DNS, fallback Wi-Fi, custom DoT hostname, cooldown, dan sandaran DNS asal)
+  * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt (integrasi pengawal Private DNS, captive portal off, fallback port 853 opportunistic, cooldown anti-flap, patuh Thermal/Battery/AI Sleep/Doze, ACTION_SYNC_PRIVATE_DNS; jeda kemas kini dikekalkan)
+  * PANDUAN_HANDOFF_AI.txt (kemaskini 9 peraturan teras, struktur 49 fail, dan log fasa)
+- DIPADAM: Tiada.
+- SKEMA ROOM DATABASE: Kekal tidak berubah.
+
+[NOTA PENGESAHAN DOA/DoT & KEMASKINI MANUAL]
+- OpenDNS dan Gcore diset dotHostname = null buat masa ini supaya sistem tidak menulis hostname DoT yang belum disahkan menyokong port 853; jika dipilih, auto-fallback ke senarai dotFailoverHosts yang diuji TLS terlebih dahulu.
+- AdGuard menggunakan unfiltered.adguard-dns.com selari dengan nota tanpa sekat iklan sedia ada.
+- Kemas kini manual dalam aplikasi (Peraturan #8): Disahkan aktif pada AppUpdateManager.kt, UpdateDownloadService.kt (dataSync, kekal muat turun semasa skrin padam), PackageInstaller.Session, InstallResultReceiver.kt, dan ACTION_PAUSE_FOR_UPDATE dalam PulseForegroundService.kt. Tidak diubah dalam Fasa 1.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -102,28 +121,34 @@ REKOD STATUS KERJA (PERATURAN #7)
 [SUDAH DILAKSANAKAN]
 - Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
 - Jana dan kemaskini fail PANDUAN_HANDOFF_AI.txt dengan 7 peraturan tetap & struktur berkunci.
-- Naik taraf Dwibahasa penuh (System / English / Melayu, default English):
-  * Fasa 1, Fasa 2, Fasa 3 + Tampalan Build #1 & #2 (berjaya jalan v1.0.22 tanpa ralat).
-- Patch Logik Enjin #1 (NetPulse-AI_Enjin_Patch1.zip):
-  * Hysteresis haba 1.5°C, rekod maxTempC sebenar, kiraan tepat thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay harian (siap bina v1.0.24).
-- Patch Pembaikan In-App Updater #1 (NetPulse-AI_Updater_Fix1.zip):
-  * PackageInstaller.Session API rasmi, InstallResultReceiver, jeda servis sementara (ACTION_PAUSE_FOR_UPDATE), auto-sambung ACTION_MY_PACKAGE_REPLACED & pembaikan UX Installing.
-- Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 (NetPulse-AI_DNS_Settings_Patch1.zip):
-  * Ringkaskan 15 pelayan DNS kepada 9 pelayan MY/SG & Sandaran, naik taraf Auto Multi-DNS Failover (Pilihan A) kepada 5 IP utama MY/SG, kurangkan timeout ke 1.2s (TCP fallback 1.0s), dan susun semula tab Tetapan kepada 4 bahagian jelas.
-- HOTFIX ESCAPE BUILD #1 (SIAP - NetPulse-AI_DNS_Settings_Hotfix1.zip):
-  * Kemaskini res/values/strings.xml — pulihkan escape backslash (\') pada 7 teks (report_7d_rec_high_fail, report_30d_action, msg_allow_unknown_sources, perm_banner_desc, traffic_subtitle, settings_perm_needed, perm_battery_denied_sub) yang menyebabkan ralat AAPT2 mergeReleaseResources.
-  * Kemaskini res/values-ms/strings.xml — pulihkan escape backslash (\') pada 3 teks (report_7d_rec_high_fail, report_30d_action, msg_allow_unknown_sources).
-  * Kemaskini data/DnsPresets.kt — pulihkan escape regex berganda (\\d dan \\.) pada ipv4Regex supaya compile Kotlin lulus tanpa ralat.
-  * Kemaskini PANDUAN_HANDOFF_AI.txt.
+- Naik taraf Dwibahasa penuh (System / English / Melayu, default English): v1.0.22.
+- Patch Logik Enjin #1 (NetPulse-AI_Enjin_Patch1.zip): Hysteresis haba 1.5C, maxTempC sebenar, kiraan thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay (v1.0.24).
+- Patch Pembaikan In-App Updater #1 (NetPulse-AI_Updater_Fix1.zip): PackageInstaller.Session, InstallResultReceiver, ACTION_PAUSE_FOR_UPDATE, auto-sambung ACTION_MY_PACKAGE_REPLACED & UX Installing.
+- Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 (NetPulse-AI_DNS_Settings_Patch1.zip).
+- Hotfix Escape Build #1 (NetPulse-AI_DNS_Settings_Hotfix1.zip).
+- Semakan 11 fail sumber projek di /sdcard/Download/semakan1/ serta ciri manual updater dalam aplikasi.
+- AUTO PRIVATE DNS FASA 1 (SIAP - NetPulse-AI_PrivateDNS_Phase1.zip):
+  * Tambah izin optional WRITE_SECURE_SETTINGS (tools:ignore="ProtectedPermissions") pada AndroidManifest.xml.
+  * Cipta network/PrivateDnsManager.kt dengan semakan API 28+, semakan izin, sandaran/pulih tetapan asal, pengesanan captive portal Wi-Fi, semakan TLS handshake + hostname verifier port 853 sebelum tukar DNS.
+  * Kemaskini data/DnsPresets.kt dengan padanan dotHostname, senarai dotFailoverHosts, validasi hostname DoT & resolveDotCandidates (escape ipv4Regex dikekalkan).
+  * Kemaskini data/UserPreferences.kt dengan 7 kunci DataStore baharu (default OFF supaya selamat tanpa izin).
+  * Kemaskini service/PulseForegroundService.kt dengan logik mod penuh (auto-tukar DoT, fallback captive portal "off" & sekat port 853 "opportunistic", pulih segera bila tukar ke data mudah alih, cooldown anti-flap 180s, patuh Thermal Guard/Battery Eco/AI Sleep/Doze, serta ACTION_SYNC_PRIVATE_DNS).
+  * Kemaskini PANDUAN_HANDOFF_AI.txt dengan 9 peraturan teras & rekod struktur 49 fail.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_DNS_Settings_Hotfix1.zip ke repo ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK baharu melalui GitHub Actions.
+- Pengguna ekstrak NetPulse-AI_PrivateDNS_Phase1.zip ke ~/NetPulse-AI di Termux (atau terus tunggu Fasa 2 sebelum push/bina APK).
+- Sedia menjana Fasa 2 (UI, ViewModel & Dwibahasa EN/MS) selepas arahan pengguna.
 
 [DALAM PERANCANGAN]
-- Uji susunan baharu tab Tetapan, benchmark 9 pelayan DNS, dan kelajuan failover 5 IP (1.2s timeout) pada APK baharu.
-- Semak laporan diagnostik 24–72 jam selepas Patch Enjin #1 untuk nilai kesan hysteresis haba dan AI Sleep.
+- Fasa 2 Auto Private DNS (NetPulse-AI_PrivateDNS_Phase2.zip):
+  * Kemaskini ui/NetPulseViewModel.kt (status izin WRITE_SECURE_SETTINGS, salin arahan ADB, suis Auto Private DNS & fallback Wi-Fi, simpan custom DoT hostname, laras cooldown, butang pulih DNS asal).
+  * Kemaskini ui/screens/SettingsScreen.kt (tambah kawalan optional dalam susunan 4 bahagian sedia ada + dialog/paparan status live Private DNS).
+  * Kemaskini res/values/strings.xml & res/values-ms/strings.xml (teks dwibahasa lengkap dengan escape tanda petik yang betul).
+  * Kemaskini PANDUAN_HANDOFF_AI.txt.
+- Push perubahan ke GitHub melalui Termux & uji APK baharu dari GitHub Actions (ujian izin ADB, auto-tukar DoT, Wi-Fi captive portal & port 853 fallback).
+- Semak laporan diagnostik 24-72 jam selepas Patch Enjin #1.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN TERMUX (GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_DNS_Settings_Hotfix1.zip -d . && git add -A && (git diff --cached --quiet || git commit -m "Hotfix: baiki escape tanda petik strings.xml (EN/MS) & ipv4Regex DnsPresets.kt") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_PrivateDNS_Phase1.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 1: enjin teras Auto Private DNS & WRITE_SECURE_SETTINGS") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

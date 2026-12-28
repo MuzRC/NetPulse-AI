@@ -20,7 +20,8 @@ data class DnsPreset(
     val secondaryIp: String,
     val category: DnsCategory,
     val description: String,
-    @StringRes val descriptionRes: Int
+    @StringRes val descriptionRes: Int,
+    val dotHostname: String? = null
 )
 
 object DnsPresets {
@@ -36,7 +37,8 @@ object DnsPresets {
             secondaryIp = "1.0.0.1",
             category = DnsCategory.PRIMARY_MYSG,
             description = "Fastest Anycast ping node in KL & Singapore to minimize lag.",
-            descriptionRes = R.string.dns_desc_cloudflare
+            descriptionRes = R.string.dns_desc_cloudflare,
+            dotHostname = "one.one.one.one"
         ),
         DnsPreset(
             id = "google",
@@ -45,7 +47,8 @@ object DnsPresets {
             secondaryIp = "8.8.4.4",
             category = DnsCategory.PRIMARY_MYSG,
             description = "Most stable and consistent global benchmark ping server.",
-            descriptionRes = R.string.dns_desc_google
+            descriptionRes = R.string.dns_desc_google,
+            dotHostname = "dns.google"
         ),
         DnsPreset(
             id = "quad9",
@@ -54,7 +57,8 @@ object DnsPresets {
             secondaryIp = "149.112.112.112",
             category = DnsCategory.PRIMARY_MYSG,
             description = "Stable Singapore Anycast route for reliable keep-alive pings.",
-            descriptionRes = R.string.dns_desc_quad9
+            descriptionRes = R.string.dns_desc_quad9,
+            dotHostname = "dns.quad9.net"
         ),
         DnsPreset(
             id = "opendns",
@@ -63,7 +67,8 @@ object DnsPresets {
             secondaryIp = "208.67.220.220",
             category = DnsCategory.PRIMARY_MYSG,
             description = "Reliable Cisco Anycast route in Singapore during congestion.",
-            descriptionRes = R.string.dns_desc_opendns
+            descriptionRes = R.string.dns_desc_opendns,
+            dotHostname = null
         ),
         DnsPreset(
             id = "nextdns",
@@ -72,7 +77,8 @@ object DnsPresets {
             secondaryIp = "45.90.30.0",
             category = DnsCategory.PRIMARY_MYSG,
             description = "Lightweight resolver with responsive Southeast Asia ping nodes.",
-            descriptionRes = R.string.dns_desc_nextdns
+            descriptionRes = R.string.dns_desc_nextdns,
+            dotHostname = "dns.nextdns.io"
         ),
 
         // 2. Backup Routes (Telco Alternatives)
@@ -83,7 +89,8 @@ object DnsPresets {
             secondaryIp = "94.140.15.15",
             category = DnsCategory.BACKUP_ROUTES,
             description = "Alternative Singapore route for ping & keep-alive (no ad-blocking).",
-            descriptionRes = R.string.dns_desc_adguard
+            descriptionRes = R.string.dns_desc_adguard,
+            dotHostname = "unfiltered.adguard-dns.com"
         ),
         DnsPreset(
             id = "controld",
@@ -92,7 +99,8 @@ object DnsPresets {
             secondaryIp = "76.76.10.0",
             category = DnsCategory.BACKUP_ROUTES,
             description = "Modern Asia Pacific Anycast route as a telco alternative.",
-            descriptionRes = R.string.dns_desc_controld
+            descriptionRes = R.string.dns_desc_controld,
+            dotHostname = "p0.freedns.controld.com"
         ),
         DnsPreset(
             id = "gcore",
@@ -101,7 +109,8 @@ object DnsPresets {
             secondaryIp = "2.56.220.2",
             category = DnsCategory.BACKUP_ROUTES,
             description = "Low-latency Asia Pacific edge route for peak hours.",
-            descriptionRes = R.string.dns_desc_gcore
+            descriptionRes = R.string.dns_desc_gcore,
+            dotHostname = null
         ),
         DnsPreset(
             id = "cleanbrowsing",
@@ -110,11 +119,12 @@ object DnsPresets {
             secondaryIp = "185.228.169.9",
             category = DnsCategory.BACKUP_ROUTES,
             description = "Stable global Anycast fallback route when primary paths stall.",
-            descriptionRes = R.string.dns_desc_cleanbrowsing
+            descriptionRes = R.string.dns_desc_cleanbrowsing,
+            dotHostname = "security-filter-dns.cleanbrowsing.org"
         )
     )
 
-    // Option A: Top 5 MY/SG Anycast servers for fast, reliable failover
+    // Option A: Top 5 MY/SG Anycast servers for fast, reliable ping failover
     val autoFailoverTargets: List<String> = listOf(
         "1.1.1.1",
         "8.8.8.8",
@@ -123,11 +133,30 @@ object DnsPresets {
         "45.90.28.0"
     )
 
+    // Reliable DoT (port 853) hostnames for Android Private DNS auto-failover
+    val dotFailoverHosts: List<String> = listOf(
+        "one.one.one.one",
+        "dns.google",
+        "dns.quad9.net",
+        "unfiltered.adguard-dns.com",
+        "p0.freedns.controld.com"
+    )
+
     private val ipv4Regex = Regex(
         "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$"
     )
 
+    // RFC-safe DNS hostname check (rejects schemes, spaces, and raw IPv4 literals)
+    private val dotHostnameRegex = Regex(
+        "^(?=.{4,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
+    )
+
     fun findById(id: String): DnsPreset? = allPresets.firstOrNull { it.id == id }
+
+    fun findByIp(ip: String): DnsPreset? {
+        val trimmed = ip.trim()
+        return allPresets.firstOrNull { it.primaryIp == trimmed || it.secondaryIp == trimmed }
+    }
 
     fun displayNameFor(selectedId: String, customIp: String): String {
         return when (selectedId) {
@@ -161,5 +190,54 @@ object DnsPresets {
         }
     }
 
+    fun resolveDotHostname(selectedId: String, customDotHostname: String): String? {
+        val cleanCustom = customDotHostname.trim().lowercase()
+        val hasValidCustom = isValidDotHostname(cleanCustom)
+        return when (selectedId) {
+            CUSTOM_DNS_ID -> if (hasValidCustom) cleanCustom else null
+            "nextdns" -> {
+                if (hasValidCustom && cleanCustom.endsWith(".dns.nextdns.io")) cleanCustom
+                else "dns.nextdns.io"
+            }
+            else -> findById(selectedId)?.dotHostname
+        }
+    }
+
+    /**
+     * Ordered list of candidate DoT (port 853) hostnames for Private DNS switching.
+     * Always falls back to verified MY/SG DoT hostnames if a preset lacks DoT support.
+     */
+    fun resolveDotCandidates(
+        selectedId: String,
+        customDotHostname: String,
+        preferredIp: String? = null
+    ): List<String> {
+        val ordered = LinkedHashSet<String>()
+        val cleanCustom = customDotHostname.trim().lowercase()
+        val hasValidCustom = isValidDotHostname(cleanCustom)
+
+        when (selectedId) {
+            CUSTOM_DNS_ID -> {
+                if (hasValidCustom) ordered.add(cleanCustom)
+            }
+            AUTO_FAILOVER_ID -> {
+                preferredIp?.let { findByIp(it)?.dotHostname }?.let { ordered.add(it) }
+            }
+            else -> {
+                resolveDotHostname(selectedId, cleanCustom)?.let { ordered.add(it) }
+                preferredIp?.let { findByIp(it)?.dotHostname }?.let { ordered.add(it) }
+            }
+        }
+
+        ordered.addAll(dotFailoverHosts)
+        return ordered.toList()
+    }
+
     fun isValidIpv4(ip: String): Boolean = ipv4Regex.matches(ip.trim())
+
+    fun isValidDotHostname(hostname: String): Boolean {
+        val trimmed = hostname.trim().lowercase()
+        if (trimmed.isEmpty() || isValidIpv4(trimmed)) return false
+        return dotHostnameRegex.matches(trimmed)
+    }
 }

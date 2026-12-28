@@ -79,7 +79,15 @@ data class NetPulseSettings(
     val wifiRelaxedIntervalSec: Int = 50,
     val preWakeMinutes: Int = 5,
     val firstLaunchTimestamp: Long = 0L,
-    val activeProfileName: String = "Default Adaptive AI"
+    val activeProfileName: String = "Default Adaptive AI",
+    // System Private DNS Auto-Switch (requires optional WRITE_SECURE_SETTINGS via ADB/Shizuku)
+    val autoPrivateDnsEnabled: Boolean = false,
+    val wifiDotFallbackEnabled: Boolean = true,
+    val customDotHostname: String = "",
+    val privateDnsCooldownSec: Int = 180,
+    val hasSavedOriginalPrivateDns: Boolean = false,
+    val originalPrivateDnsMode: String = "",
+    val originalPrivateDnsSpecifier: String = ""
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -101,6 +109,14 @@ class UserPreferencesRepository(private val context: Context) {
         val PRE_WAKE_MINUTES = intPreferencesKey("pre_wake_minutes")
         val FIRST_LAUNCH_TS = longPreferencesKey("first_launch_ts")
         val ACTIVE_PROFILE_NAME = stringPreferencesKey("active_profile_name")
+
+        val AUTO_PRIVATE_DNS = booleanPreferencesKey("auto_private_dns_enabled")
+        val WIFI_DOT_FALLBACK = booleanPreferencesKey("wifi_dot_fallback_enabled")
+        val CUSTOM_DOT_HOSTNAME = stringPreferencesKey("custom_dot_hostname")
+        val PRIVATE_DNS_COOLDOWN_SEC = intPreferencesKey("private_dns_cooldown_sec")
+        val HAS_SAVED_ORIG_PDNS = booleanPreferencesKey("has_saved_original_private_dns")
+        val ORIG_PDNS_MODE = stringPreferencesKey("original_private_dns_mode")
+        val ORIG_PDNS_SPECIFIER = stringPreferencesKey("original_private_dns_specifier")
     }
 
     val settingsFlow: Flow<NetPulseSettings> = context.netPulseDataStore.data
@@ -129,7 +145,14 @@ class UserPreferencesRepository(private val context: Context) {
                 wifiRelaxedIntervalSec = prefs[Keys.WIFI_INTERVAL_SEC] ?: 50,
                 preWakeMinutes = prefs[Keys.PRE_WAKE_MINUTES] ?: 5,
                 firstLaunchTimestamp = prefs[Keys.FIRST_LAUNCH_TS] ?: 0L,
-                activeProfileName = prefs[Keys.ACTIVE_PROFILE_NAME] ?: "Default Adaptive AI"
+                activeProfileName = prefs[Keys.ACTIVE_PROFILE_NAME] ?: "Default Adaptive AI",
+                autoPrivateDnsEnabled = prefs[Keys.AUTO_PRIVATE_DNS] ?: false,
+                wifiDotFallbackEnabled = prefs[Keys.WIFI_DOT_FALLBACK] ?: true,
+                customDotHostname = prefs[Keys.CUSTOM_DOT_HOSTNAME] ?: "",
+                privateDnsCooldownSec = prefs[Keys.PRIVATE_DNS_COOLDOWN_SEC] ?: 180,
+                hasSavedOriginalPrivateDns = prefs[Keys.HAS_SAVED_ORIG_PDNS] ?: false,
+                originalPrivateDnsMode = prefs[Keys.ORIG_PDNS_MODE] ?: "",
+                originalPrivateDnsSpecifier = prefs[Keys.ORIG_PDNS_SPECIFIER] ?: ""
             )
         }
 
@@ -195,6 +218,45 @@ class UserPreferencesRepository(private val context: Context) {
             it[Keys.PEAK_INTERVAL_SEC] = peakSec.coerceIn(10, 60)
             it[Keys.NORMAL_INTERVAL_SEC] = normalSec.coerceIn(20, 120)
             it[Keys.WIFI_INTERVAL_SEC] = wifiSec.coerceIn(20, 180)
+        }
+    }
+
+    suspend fun setAutoPrivateDnsEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.AUTO_PRIVATE_DNS] = enabled }
+    }
+
+    suspend fun setWifiDotFallbackEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.WIFI_DOT_FALLBACK] = enabled }
+    }
+
+    suspend fun setCustomDotHostname(hostname: String) {
+        context.netPulseDataStore.edit {
+            it[Keys.CUSTOM_DOT_HOSTNAME] = hostname.trim().lowercase()
+        }
+    }
+
+    suspend fun setPrivateDnsCooldownSec(seconds: Int) {
+        context.netPulseDataStore.edit {
+            it[Keys.PRIVATE_DNS_COOLDOWN_SEC] = seconds.coerceIn(60, 900)
+        }
+    }
+
+    suspend fun saveOriginalPrivateDnsIfMissing(mode: String, specifier: String) {
+        context.netPulseDataStore.edit { prefs ->
+            val alreadySaved = prefs[Keys.HAS_SAVED_ORIG_PDNS] ?: false
+            if (!alreadySaved) {
+                prefs[Keys.HAS_SAVED_ORIG_PDNS] = true
+                prefs[Keys.ORIG_PDNS_MODE] = mode
+                prefs[Keys.ORIG_PDNS_SPECIFIER] = specifier
+            }
+        }
+    }
+
+    suspend fun clearOriginalPrivateDnsBackup() {
+        context.netPulseDataStore.edit { prefs ->
+            prefs[Keys.HAS_SAVED_ORIG_PDNS] = false
+            prefs[Keys.ORIG_PDNS_MODE] = ""
+            prefs[Keys.ORIG_PDNS_SPECIFIER] = ""
         }
     }
 

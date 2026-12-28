@@ -32,9 +32,13 @@ import com.muzrc.netpulseai.data.DailyTrafficEntity
 import com.muzrc.netpulseai.data.DnsPresets
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
+import com.muzrc.netpulseai.data.NetPulseSettings
 import com.muzrc.netpulseai.data.PingLogEntity
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.LightweightPinger
+import com.muzrc.netpulseai.network.PrivateDnsEvent
+import com.muzrc.netpulseai.network.PrivateDnsManager
+import com.muzrc.netpulseai.network.PrivateDnsSnapshot
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +77,15 @@ data class PulseLiveStatus(
     val sessionPingCount: Int = 0,
     val sessionAppBytes: Long = 0L,
     val sessionZombieRecoveries: Int = 0,
-    val lastUpdatedMillis: Long = 0L
+    val lastUpdatedMillis: Long = 0L,
+    // Private DNS live status (optional WRITE_SECURE_SETTINGS mode)
+    val privateDnsSupported: Boolean = false,
+    val privateDnsPermGranted: Boolean = false,
+    val privateDnsMode: String = "",
+    val privateDnsHost: String = "",
+    val privateDnsWifiFallbackActive: Boolean = false,
+    val privateDnsEvent: PrivateDnsEvent = PrivateDnsEvent.IDLE,
+    val lastPrivateDnsSwitchMillis: Long = 0L
 )
 
 class PulseForegroundService : Service() {
@@ -83,6 +95,7 @@ class PulseForegroundService : Service() {
 
     private lateinit var aiEngine: AdaptiveAiEngine
     private lateinit var pinger: LightweightPinger
+    private lateinit var privateDnsManager: PrivateDnsManager
     private lateinit var sensorMonitor: SensorMonitor
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var db: AppDatabase
@@ -102,6 +115,22 @@ class PulseForegroundService : Service() {
     private var previousEngineState: EngineState = EngineState.STOPPED
     private var lastCycleElapsedSec: Int = 30
     private var quietScreenOffStreak: Int = 0
+
+    // Private DNS runtime trackers (anti-flap cooldown & Wi-Fi port 853 fallback state)
+    @Volatile
+    private var forcePrivateDnsSync = false
+    private var lastNetworkKind: NetworkKind = NetworkKind.NONE
+    private var lastSelectedDnsId: String = ""
+    private var lastCustomDotHost: String = ""
+    private var lastAutoPrivateDnsEnabled: Boolean = false
+    private var lastWifiDotFallbackEnabled: Boolean = true
+    private var lastPrivateDnsSwitchMillis: Long = 0L
+    private var lastFallbackToggleMillis: Long = 0L
+    private var lastWifiFallbackRecheckMillis: Long = 0L
+    private var lastCaptivePortalFlag: Boolean = false
+    private var isWifiDotFallbackActive: Boolean = false
+    private var hostBeforeWifiFallback: String = ""
+    private var lastPrivateDnsEvent: PrivateDnsEvent = PrivateDnsEvent.IDLE
 
     // Snapshot time buffer (saves I/O by batching daily snapshot flushes)
     private var pendingActiveSec = 0
@@ -139,6 +168,7 @@ class PulseForegroundService : Service() {
         prefsRepo = app.preferencesRepository
         aiEngine = AdaptiveAiEngine(applicationContext)
         pinger = LightweightPinger(applicationContext)
+        privateDnsManager = PrivateDnsManager(applicationContext)
         sensorMonitor = SensorMonitor(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -160,6 +190,16 @@ class PulseForegroundService : Service() {
                 stopEngineAndSelf()
                 return START_NOT_STICKY
             }
+            ACTION_SYNC_PRIVATE_DNS -> {
+                forcePrivateDnsSync = true
+                lastPrivateDnsSwitchMillis = 0L
+                return if (loopJob?.isActive == true) {
+                    wakeChannel.trySend(Unit)
+                    START_STICKY
+                } else {
+                    START_NOT_STICKY
+                }
+            }
             ACTION_PING_NOW -> {
                 wakeChannel.trySend(Unit)
             }
@@ -178,6 +218,11 @@ class PulseForegroundService : Service() {
             lastCycleElapsedSec = 30
             quietScreenOffStreak = 0
             pendingMaxTempC = 0f
+            lastNetworkKind = NetworkKind.NONE
+            lastCaptivePortalFlag = false
+            isWifiDotFallbackActive = false
+            hostBeforeWifiFallback = ""
+            forcePrivateDnsSync = true
             serviceScope.launch {
                 prefsRepo.ensureFirstLaunchRecorded()
                 prefsRepo.setServiceEnabled(true)
@@ -215,10 +260,15 @@ class PulseForegroundService : Service() {
             }
         }
         previousEngineState = EngineState.STOPPED
+        val pdnsSnap = runCatching { privateDnsManager.readCurrentState() }.getOrNull()
         _liveStatus.value = _liveStatus.value.copy(
             isRunning = false,
             engineState = EngineState.STOPPED,
-            decisionReason = locCtx.getString(R.string.status_engine_stopped)
+            decisionReason = locCtx.getString(R.string.status_engine_stopped),
+            privateDnsSupported = pdnsSnap?.isSupported ?: _liveStatus.value.privateDnsSupported,
+            privateDnsPermGranted = pdnsSnap?.permissionGranted ?: _liveStatus.value.privateDnsPermGranted,
+            privateDnsMode = pdnsSnap?.mode ?: _liveStatus.value.privateDnsMode,
+            privateDnsHost = pdnsSnap?.specifier ?: _liveStatus.value.privateDnsHost
         )
         serviceScope.cancel()
         super.onDestroy()
@@ -277,6 +327,7 @@ class PulseForegroundService : Service() {
                         quietScreenOffStreak = quietScreenOffStreak
                     )
 
+                    val prevConsecutiveTimeouts = consecutiveTimeouts
                     var pingLatency = _liveStatus.value.lastLatencyMs
                     var pingSuccess = _liveStatus.value.lastPingSuccess
                     var usedTargetIp = _liveStatus.value.activeTargetIp
@@ -355,6 +406,18 @@ class PulseForegroundService : Service() {
                         }
                     }
 
+                    // Evaluate optional system Private DNS auto-switch / Wi-Fi port 853 fallback
+                    val privateDnsSnapshot = evaluatePrivateDnsController(
+                        sensor = sensor,
+                        settings = settings,
+                        engineState = decision.state,
+                        didPing = didPing,
+                        pingSuccess = pingSuccess,
+                        usedTargetIp = usedTargetIp,
+                        prevConsecutiveTimeouts = prevConsecutiveTimeouts,
+                        nowMillis = System.currentTimeMillis()
+                    )
+
                     previousEngineState = decision.state
 
                     // Update 96-block learned pattern in Room DB with cycle-normalized EMA weight
@@ -398,7 +461,14 @@ class PulseForegroundService : Service() {
                         sessionPingCount = sessionPingCount,
                         sessionAppBytes = sessionAppBytes,
                         sessionZombieRecoveries = sessionZombieRecoveries,
-                        lastUpdatedMillis = System.currentTimeMillis()
+                        lastUpdatedMillis = System.currentTimeMillis(),
+                        privateDnsSupported = privateDnsSnapshot.isSupported,
+                        privateDnsPermGranted = privateDnsSnapshot.permissionGranted,
+                        privateDnsMode = privateDnsSnapshot.mode,
+                        privateDnsHost = privateDnsSnapshot.specifier,
+                        privateDnsWifiFallbackActive = isWifiDotFallbackActive,
+                        privateDnsEvent = lastPrivateDnsEvent,
+                        lastPrivateDnsSwitchMillis = lastPrivateDnsSwitchMillis
                     )
                     _liveStatus.value = newStatus
                     notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
@@ -446,6 +516,331 @@ class PulseForegroundService : Service() {
                 }
             }
         }
+    }
+
+    /**
+     * Full Private DNS controller:
+     * 1. Handles Wi-Fi captive portals immediately ("off" mode).
+     * 2. Detects Wi-Fi networks blocking DoT port 853 and drops to "opportunistic".
+     * 3. Restores preferred DoT hostname when leaving fallback Wi-Fi or after recheck passes.
+     * 4. Switches DoT hostname on failover timeouts with anti-flap cooldown, respecting
+     *    Thermal Pause, Battery Eco, AI Sleep, and Deep Doze.
+     */
+    private suspend fun evaluatePrivateDnsController(
+        sensor: SensorSnapshot,
+        settings: NetPulseSettings,
+        engineState: EngineState,
+        didPing: Boolean,
+        pingSuccess: Boolean,
+        usedTargetIp: String,
+        prevConsecutiveTimeouts: Int,
+        nowMillis: Long
+    ): PrivateDnsSnapshot {
+        val snapshot = privateDnsManager.readCurrentState()
+        val settingsChanged = (
+            settings.selectedDnsId != lastSelectedDnsId ||
+                settings.customDotHostname != lastCustomDotHost ||
+                settings.autoPrivateDnsEnabled != lastAutoPrivateDnsEnabled ||
+                settings.wifiDotFallbackEnabled != lastWifiDotFallbackEnabled
+            )
+        val networkChanged = (lastNetworkKind != NetworkKind.NONE && lastNetworkKind != sensor.networkKind)
+        val explicitSync = forcePrivateDnsSync
+        forcePrivateDnsSync = false
+
+        val cleanCurrentHost = snapshot.specifier.trim().lowercase()
+        val currentNetworkKind = sensor.networkKind
+        val isCaptivePortal = sensor.networkKind == NetworkKind.WIFI && privateDnsManager.isWifiCaptivePortal()
+        val captivePortalCleared = lastCaptivePortalFlag && !isCaptivePortal
+
+        // Update tracked config state early
+        lastSelectedDnsId = settings.selectedDnsId
+        lastCustomDotHost = settings.customDotHostname
+        lastAutoPrivateDnsEnabled = settings.autoPrivateDnsEnabled
+        lastWifiDotFallbackEnabled = settings.wifiDotFallbackEnabled
+        lastNetworkKind = currentNetworkKind
+        lastCaptivePortalFlag = isCaptivePortal
+
+        if (!snapshot.isSupported) {
+            isWifiDotFallbackActive = false
+            lastPrivateDnsEvent = PrivateDnsEvent.UNSUPPORTED_API
+            return snapshot
+        }
+
+        if (!snapshot.permissionGranted) {
+            isWifiDotFallbackActive = false
+            if (settings.autoPrivateDnsEnabled) {
+                lastPrivateDnsEvent = PrivateDnsEvent.PERMISSION_MISSING
+            }
+            return snapshot
+        }
+
+        if (!settings.autoPrivateDnsEnabled) {
+            isWifiDotFallbackActive = false
+            hostBeforeWifiFallback = ""
+            if (lastPrivateDnsEvent == PrivateDnsEvent.PERMISSION_MISSING) {
+                lastPrivateDnsEvent = PrivateDnsEvent.IDLE
+            }
+            return snapshot
+        }
+
+        if (!sensor.isNetworkConnected || currentNetworkKind == NetworkKind.NONE) {
+            return snapshot
+        }
+
+        // Pause background switching during thermal protection & low battery eco mode
+        val isGuardedPause = engineState == EngineState.THERMAL_PAUSE ||
+            engineState == EngineState.BATTERY_ECO
+        val isDeepSleep = engineState == EngineState.AI_SLEEP ||
+            engineState == EngineState.DOZE_SLEEP
+
+        // 1. Immediate Wi-Fi captive portal handling (unless thermal/battery guard is active)
+        if (!isGuardedPause && currentNetworkKind == NetworkKind.WIFI &&
+            settings.wifiDotFallbackEnabled && isCaptivePortal
+        ) {
+            val fallbackReady = !isWifiDotFallbackActive ||
+                (nowMillis - lastFallbackToggleMillis) >= FALLBACK_ANTIFLAP_MS
+            if (snapshot.mode != PrivateDnsManager.MODE_OFF && fallbackReady) {
+                if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME && cleanCurrentHost.isNotBlank()) {
+                    hostBeforeWifiFallback = cleanCurrentHost
+                }
+                val applyRes = privateDnsManager.applyFallbackMode(
+                    mode = PrivateDnsManager.MODE_OFF,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.WIFI_CAPTIVE_FALLBACK
+                )
+                lastPrivateDnsEvent = applyRes.event
+                if (applyRes.success) {
+                    isWifiDotFallbackActive = true
+                    lastFallbackToggleMillis = nowMillis
+                    lastWifiFallbackRecheckMillis = nowMillis
+                    lastPrivateDnsSwitchMillis = nowMillis
+                }
+                return privateDnsManager.readCurrentState()
+            }
+            return snapshot
+        }
+
+        // If user turned off Wi-Fi fallback while in fallback, clear and re-sync DoT
+        if (isWifiDotFallbackActive && !settings.wifiDotFallbackEnabled) {
+            isWifiDotFallbackActive = false
+        }
+
+        // Respect Thermal Guard, Battery Eco, AI Sleep, and Doze unless explicitly triggered
+        if ((isGuardedPause || isDeepSleep) && !explicitSync && !settingsChanged) {
+            return snapshot
+        }
+
+        // 2. Exiting Wi-Fi fallback -> Mobile Data restores preferred DoT immediately
+        val leavingWifiFallbackToMobile = isWifiDotFallbackActive && currentNetworkKind == NetworkKind.MOBILE
+        val recheckWifiFallback = isWifiDotFallbackActive &&
+            currentNetworkKind == NetworkKind.WIFI &&
+            !isCaptivePortal &&
+            (captivePortalCleared || networkChanged || explicitSync ||
+                (nowMillis - lastWifiFallbackRecheckMillis) >= WIFI_FALLBACK_RECHECK_MS)
+
+        if (leavingWifiFallbackToMobile || recheckWifiFallback) {
+            val candidates = buildOrderedDotCandidates(
+                settings = settings,
+                preferredIp = if (pingSuccess && usedTargetIp != "-") usedTargetIp else null,
+                preferredHostOverride = hostBeforeWifiFallback.takeIf { it.isNotBlank() }
+            )
+            lastWifiFallbackRecheckMillis = nowMillis
+            val reachable = privateDnsManager.findFirstReachableHost(candidates)
+            if (reachable != null) {
+                val applyRes = privateDnsManager.applyHostname(
+                    hostname = reachable.hostname,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.RESTORED_FROM_WIFI_FALLBACK
+                )
+                lastPrivateDnsEvent = applyRes.event
+                if (applyRes.success) {
+                    isWifiDotFallbackActive = false
+                    hostBeforeWifiFallback = ""
+                    lastPrivateDnsSwitchMillis = nowMillis
+                    lastFallbackToggleMillis = nowMillis
+                }
+                return privateDnsManager.readCurrentState()
+            } else if (currentNetworkKind == NetworkKind.WIFI && settings.wifiDotFallbackEnabled &&
+                snapshot.mode != PrivateDnsManager.MODE_OPPORTUNISTIC
+            ) {
+                val applyRes = privateDnsManager.applyFallbackMode(
+                    mode = PrivateDnsManager.MODE_OPPORTUNISTIC,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.WIFI_PORT853_FALLBACK
+                )
+                lastPrivateDnsEvent = applyRes.event
+                if (applyRes.success) {
+                    lastFallbackToggleMillis = nowMillis
+                    lastPrivateDnsSwitchMillis = nowMillis
+                }
+                return privateDnsManager.readCurrentState()
+            }
+            return snapshot
+        }
+
+        // Keep staying in Wi-Fi fallback until recheck interval passes
+        if (isWifiDotFallbackActive && currentNetworkKind == NetworkKind.WIFI && !settingsChanged) {
+            return snapshot
+        }
+
+        val cooldownMs = settings.privateDnsCooldownSec.coerceIn(60, 900) * 1000L
+        val cooldownReady = (nowMillis - lastPrivateDnsSwitchMillis) >= cooldownMs
+        val needsInitialSync = explicitSync || settingsChanged ||
+            (snapshot.mode != PrivateDnsManager.MODE_HOSTNAME && !isWifiDotFallbackActive) ||
+            (networkChanged && currentNetworkKind == NetworkKind.MOBILE)
+
+        val failoverRecoveredToDifferentIp = didPing && pingSuccess &&
+            prevConsecutiveTimeouts >= 2 &&
+            usedTargetIp != "-" &&
+            settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID &&
+            DnsPresets.findByIp(usedTargetIp)?.dotHostname?.let { it != cleanCurrentHost } == true
+
+        val needsFailoverProbe = (didPing && !pingSuccess && consecutiveTimeouts >= 2) ||
+            failoverRecoveredToDifferentIp
+
+        // On normal Wi-Fi connection change, probe DoT to catch silent port 853 blocks early
+        val needsWifiPort853Check = currentNetworkKind == NetworkKind.WIFI &&
+            settings.wifiDotFallbackEnabled &&
+            networkChanged
+
+        if (!needsInitialSync && !needsFailoverProbe && !needsWifiPort853Check) {
+            return snapshot
+        }
+
+        val bypassCooldown = explicitSync || settingsChanged || needsWifiPort853Check
+        if (!bypassCooldown && !cooldownReady) {
+            return snapshot
+        }
+
+        val preferredIp = if (pingSuccess && usedTargetIp != "-") usedTargetIp else null
+        val candidates = buildOrderedDotCandidates(
+            settings = settings,
+            preferredIp = preferredIp,
+            preferredHostOverride = null
+        )
+
+        if (needsFailoverProbe && didPing && !pingSuccess) {
+            val alt = privateDnsManager.findFastestReachableHost(
+                candidates = candidates,
+                excludeHost = cleanCurrentHost.takeIf { it.isNotBlank() }
+            )
+            if (alt != null) {
+                val applyRes = privateDnsManager.applyHostname(
+                    hostname = alt.hostname,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.FAILOVER_SWITCHED
+                )
+                lastPrivateDnsEvent = applyRes.event
+                if (applyRes.success) {
+                    lastPrivateDnsSwitchMillis = nowMillis
+                }
+                return privateDnsManager.readCurrentState()
+            }
+            // If all DoT hosts fail on Wi-Fi, drop to opportunistic mode so internet stays usable
+            if (currentNetworkKind == NetworkKind.WIFI && settings.wifiDotFallbackEnabled) {
+                val fallbackReady = (nowMillis - lastFallbackToggleMillis) >= FALLBACK_ANTIFLAP_MS
+                if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME && fallbackReady) {
+                    hostBeforeWifiFallback = cleanCurrentHost
+                    val applyRes = privateDnsManager.applyFallbackMode(
+                        mode = PrivateDnsManager.MODE_OPPORTUNISTIC,
+                        prefsRepo = prefsRepo,
+                        eventOnSuccess = PrivateDnsEvent.WIFI_PORT853_FALLBACK
+                    )
+                    lastPrivateDnsEvent = applyRes.event
+                    if (applyRes.success) {
+                        isWifiDotFallbackActive = true
+                        lastFallbackToggleMillis = nowMillis
+                        lastWifiFallbackRecheckMillis = nowMillis
+                        lastPrivateDnsSwitchMillis = nowMillis
+                    }
+                    return privateDnsManager.readCurrentState()
+                }
+            }
+            lastPrivateDnsEvent = PrivateDnsEvent.PROBE_FAILED
+            return snapshot
+        }
+
+        // Standard sync / Wi-Fi port 853 check / failover recovery sync
+        val targetHost = candidates.firstOrNull() ?: return snapshot
+        if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME &&
+            cleanCurrentHost == targetHost &&
+            !needsWifiPort853Check &&
+            !explicitSync
+        ) {
+            return snapshot
+        }
+
+        val reachable = privateDnsManager.findFirstReachableHost(candidates)
+        if (reachable != null) {
+            if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME && cleanCurrentHost == reachable.hostname) {
+                lastPrivateDnsEvent = PrivateDnsEvent.SYNCED_HOST
+                return snapshot
+            }
+            val eventType = if (failoverRecoveredToDifferentIp) {
+                PrivateDnsEvent.FAILOVER_SWITCHED
+            } else {
+                PrivateDnsEvent.SYNCED_HOST
+            }
+            val applyRes = privateDnsManager.applyHostname(
+                hostname = reachable.hostname,
+                prefsRepo = prefsRepo,
+                eventOnSuccess = eventType
+            )
+            lastPrivateDnsEvent = applyRes.event
+            if (applyRes.success) {
+                isWifiDotFallbackActive = false
+                hostBeforeWifiFallback = ""
+                lastPrivateDnsSwitchMillis = nowMillis
+            }
+            return privateDnsManager.readCurrentState()
+        }
+
+        // All DoT candidates unreachable on port 853
+        if (currentNetworkKind == NetworkKind.WIFI && settings.wifiDotFallbackEnabled) {
+            val fallbackReady = !isWifiDotFallbackActive ||
+                (nowMillis - lastFallbackToggleMillis) >= FALLBACK_ANTIFLAP_MS
+            if (snapshot.mode != PrivateDnsManager.MODE_OPPORTUNISTIC && fallbackReady) {
+                if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME && cleanCurrentHost.isNotBlank()) {
+                    hostBeforeWifiFallback = cleanCurrentHost
+                }
+                val applyRes = privateDnsManager.applyFallbackMode(
+                    mode = PrivateDnsManager.MODE_OPPORTUNISTIC,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.WIFI_PORT853_FALLBACK
+                )
+                lastPrivateDnsEvent = applyRes.event
+                if (applyRes.success) {
+                    isWifiDotFallbackActive = true
+                    lastFallbackToggleMillis = nowMillis
+                    lastWifiFallbackRecheckMillis = nowMillis
+                    lastPrivateDnsSwitchMillis = nowMillis
+                }
+                return privateDnsManager.readCurrentState()
+            }
+        } else {
+            lastPrivateDnsEvent = PrivateDnsEvent.PROBE_FAILED
+        }
+        return snapshot
+    }
+
+    private fun buildOrderedDotCandidates(
+        settings: NetPulseSettings,
+        preferredIp: String?,
+        preferredHostOverride: String?
+    ): List<String> {
+        val base = DnsPresets.resolveDotCandidates(
+            selectedId = settings.selectedDnsId,
+            customDotHostname = settings.customDotHostname,
+            preferredIp = preferredIp
+        )
+        if (preferredHostOverride.isNullOrBlank() || !DnsPresets.isValidDotHostname(preferredHostOverride)) {
+            return base
+        }
+        val cleanOverride = preferredHostOverride.trim().lowercase()
+        val ordered = LinkedHashSet<String>()
+        ordered.add(cleanOverride)
+        ordered.addAll(base)
+        return ordered.toList()
     }
 
     private suspend fun updateDailyTraffic(
@@ -659,11 +1054,15 @@ class PulseForegroundService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 1001
+        private const val WIFI_FALLBACK_RECHECK_MS = 5 * 60 * 1000L
+        private const val FALLBACK_ANTIFLAP_MS = 30 * 1000L
+
         const val ACTION_START = "com.muzrc.netpulseai.ACTION_START"
         const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"
         const val ACTION_PING_NOW = "com.muzrc.netpulseai.ACTION_PING_NOW"
         const val ACTION_REFRESH_LOCALE = "com.muzrc.netpulseai.ACTION_REFRESH_LOCALE"
         const val ACTION_PAUSE_FOR_UPDATE = "com.muzrc.netpulseai.ACTION_PAUSE_FOR_UPDATE"
+        const val ACTION_SYNC_PRIVATE_DNS = "com.muzrc.netpulseai.ACTION_SYNC_PRIVATE_DNS"
 
         private val _liveStatus = MutableStateFlow(PulseLiveStatus())
         val liveStatus: StateFlow<PulseLiveStatus> = _liveStatus.asStateFlow()
@@ -695,6 +1094,15 @@ class PulseForegroundService : Service() {
             if (_liveStatus.value.isRunning) {
                 val intent = Intent(context, PulseForegroundService::class.java).apply {
                     action = ACTION_PING_NOW
+                }
+                runCatching { context.startService(intent) }
+            }
+        }
+
+        fun triggerPrivateDnsSync(context: Context) {
+            if (_liveStatus.value.isRunning) {
+                val intent = Intent(context, PulseForegroundService::class.java).apply {
+                    action = ACTION_SYNC_PRIVATE_DNS
                 }
                 runCatching { context.startService(intent) }
             }
