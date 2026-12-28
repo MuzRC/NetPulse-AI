@@ -1,12 +1,12 @@
 {
-  "versionCode": 29,
-  "versionName": "1.0.29",
-  "latestVersion": "1.0.29",
-  "fileName": "NetPulse-AI-v1.0.29-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.29/NetPulse-AI-v1.0.29-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.29/NetPulse-AI-v1.0.29-signed.apk",
-  "size": 1741111,
-  "sha256": "4359cf80053ad436571b0e49ee875870fa57fde30956221c16efdb4646e8a106",
-  "releaseNotes": "- Hotfix: baiki escape tanda petik strings.xml (EN/MS) & ipv4Regex DnsPresets.kt\n- Kemas senarai 9 DNS MY/SG, 5-IP failover timeout 1.2s & susun semula tab Tetapan\n- chore: kemaskini version.json ke v1.0.26 (build 26) [skip ci]",
-  "updatedAt": "2026-12-17"
+  "versionCode": 31,
+  "versionName": "1.0.31",
+  "latestVersion": "1.0.31",
+  "fileName": "NetPulse-AI-v1.0.31-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.31/NetPulse-AI-v1.0.31-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.31/NetPulse-AI-v1.0.31-signed.apk",
+  "size": 1757495,
+  "sha256": "ec574757908ef0c52e4a4256516c90889e7713c51d82d43d9dac38e8e7f02dbf",
+  "releaseNotes": "- Fasa 1: enjin teras Auto Private DNS & WRITE_SECURE_SETTINGS\n- chore: kemaskini version.json ke v1.0.29 (build 29) [skip ci]",
+  "updatedAt": "2026-12-28"
 }
