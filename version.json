@@ -1,12 +1,12 @@
 {
-  "versionCode": 31,
-  "versionName": "1.0.31",
-  "latestVersion": "1.0.31",
-  "fileName": "NetPulse-AI-v1.0.31-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.31/NetPulse-AI-v1.0.31-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.31/NetPulse-AI-v1.0.31-signed.apk",
-  "size": 1757495,
-  "sha256": "ec574757908ef0c52e4a4256516c90889e7713c51d82d43d9dac38e8e7f02dbf",
-  "releaseNotes": "- Fasa 1: enjin teras Auto Private DNS & WRITE_SECURE_SETTINGS\n- chore: kemaskini version.json ke v1.0.29 (build 29) [skip ci]",
+  "versionCode": 33,
+  "versionName": "1.0.33",
+  "latestVersion": "1.0.33",
+  "fileName": "NetPulse-AI-v1.0.33-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.33/NetPulse-AI-v1.0.33-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.33/NetPulse-AI-v1.0.33-signed.apk",
+  "size": 1802551,
+  "sha256": "ced06dbbdd37250aac1c48064166b0902ca0809f512f04589333b735edcf1494",
+  "releaseNotes": "- Fasa 2: UI Private DNS, amaran fallback, dwibahasa & workflow auto-run\n- chore: kemaskini version.json ke v1.0.31 (build 31) [skip ci]",
   "updatedAt": "2026-12-28"
 }
