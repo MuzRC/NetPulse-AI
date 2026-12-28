@@ -36,6 +36,7 @@
     <string name="dns_auto_failover">Auto Multi-DNS Failover</string>
     <string name="dns_custom_format">Custom (%1$s)</string>
     <string name="dns_ping_only_note">Nota: Digunakan sebagai sasaran ping &amp; keep-alive sahaja. Tidak menukar DNS sistem atau menyekat iklan.</string>
+    <string name="dns_active_pdns_note">Aktif: Pelayan sasaran turut memandu auto-tukar Private DNS (DoT) sistem di bawah.</string>
 
     <string name="dns_desc_cloudflare">Nod Anycast terpantas di KL &amp; Singapura untuk ping rendah.</string>
     <string name="dns_desc_google">Pelayan penanda aras global paling stabil dan konsisten.</string>
@@ -440,4 +441,61 @@
     <string name="msg_install_session_err">Gagal menghantar sesi pemasangan APK</string>
     <string name="msg_install_confirm_err">Gagal membuka pengesahan pemasangan sistem</string>
     <string name="notif_dl_ready_open_text">Disahkan (%1$s • SHA-256 sah). Ketik untuk buka Tetapan dan pasang.</string>
+
+    <!-- Private DNS Sistem (WRITE_SECURE_SETTINGS) -->
+    <string name="settings_pdns_title">Private DNS Sistem (DoT)</string>
+    <string name="settings_pdns_sub">Auto-tukar pilihan melalui WRITE_SECURE_SETTINGS (tanpa VPN).</string>
+    <string name="pdns_badge_unsupported">Android 9+</string>
+    <string name="pdns_badge_adb_needed">Perlu ADB</string>
+    <string name="pdns_badge_off">Mati</string>
+    <string name="pdns_badge_strict">DoT Ketat</string>
+    <string name="pdns_badge_fallback_off">Amaran: OFF</string>
+    <string name="pdns_badge_fallback_auto">Fallback: Auto</string>
+    <string name="pdns_mode_hostname">Hostname Ketat (DoT)</string>
+    <string name="pdns_mode_opportunistic">Automatik (Opportunistic)</string>
+    <string name="pdns_mode_off">Mati (Tanpa Enkripsi)</string>
+    <string name="pdns_live_status_fmt">Mod sistem: %1$s • Hos: %2$s</string>
+    <string name="pdns_backup_saved_fmt">Sandaran asal disimpan: %1$s</string>
+    <string name="pdns_adb_guide">Beri izin sekali melalui ADB atau Shizuku untuk aktifkan auto Private DNS:</string>
+    <string name="btn_copy_adb_cmd">Salin Arahan ADB</string>
+    <string name="btn_copy_adb_short">Salin ADB</string>
+    <string name="switch_auto_pdns_title">Auto-Tukar Private DNS Sistem</string>
+    <string name="switch_auto_pdns_sub">Sahkan TLS port 853 sebelum tukar hos DoT semasa failover.</string>
+    <string name="switch_wifi_dot_fallback_title">Fallback Wi-Fi Captive Portal &amp; Port 853</string>
+    <string name="switch_wifi_dot_fallback_sub">Turun ke Off/Auto jika Wi-Fi sekat DoT. Matikan di Wi-Fi awam yang diragui untuk enkripsi ketat.</string>
+    <string name="slider_pdns_cooldown">Tempoh Bertenang Tukar DNS (Anti-Flap)</string>
+    <string name="pdns_custom_host_label">Hostname DoT Tersuai (Pilihan)</string>
+    <string name="pdns_custom_host_hint">Contoh: dns.google atau id.dns.nextdns.io</string>
+    <string name="cd_save_dot_host">Simpan Hostname DoT</string>
+    <string name="btn_pdns_sync_now">Selaras DoT</string>
+    <string name="btn_pdns_restore">Pulih Asal</string>
+    <string name="btn_pdns_retry_dot">Cuba Pulih DoT</string>
+
+    <string name="pdns_warn_off_title">Private DNS Tidak Dilindungi (Mod: OFF)</string>
+    <string name="pdns_warn_off_desc">Trafik DNS sekarang tanpa enkripsi (port 53), berkemungkinan disebabkan captive portal Wi-Fi. Elak log masuk sensitif sehingga DoT ketat pulih.</string>
+    <string name="pdns_warn_opportunistic_title">Private DNS Diturunkan (Mod Automatik)</string>
+    <string name="pdns_warn_opportunistic_desc">Wi-Fi ini mungkin menyekat port 853 (DoT), jadi Android boleh jatuh ke DNS tanpa enkripsi. Guna VPN atau matikan fallback Wi-Fi pada rangkaian awam.</string>
+    <string name="pdns_dash_strict_fmt">Private DNS (DoT): %1$s</string>
+    <string name="pdns_dash_off">Private DNS OFF (tanpa enkripsi)</string>
+    <string name="pdns_dash_opportunistic">Private DNS diturunkan (Automatik)</string>
+
+    <string name="perm_secure_settings_title">Write Secure Settings (Pilihan)</string>
+    <string name="perm_secure_settings_granted_sub">Diberi melalui ADB — auto-tukar Private DNS sistem telah dibuka.</string>
+    <string name="perm_secure_settings_denied_sub">Belum diberi — pilihan; hanya perlu untuk auto-tukar Private DNS.</string>
+    <string name="perm_secure_settings_unsupported_sub">Perlukan Android 9 atau lebih baharu untuk kawal Private DNS sistem.</string>
+
+    <string name="msg_adb_cmd_copied">Arahan izin ADB telah disalin ke papan keratan.</string>
+    <string name="msg_pdns_unsupported">Kawalan Private DNS sistem perlukan Android 9 atau lebih baharu.</string>
+    <string name="msg_pdns_perm_required">Beri izin WRITE_SECURE_SETTINGS melalui ADB dahulu untuk aktifkan Auto Private DNS.</string>
+    <string name="msg_pdns_enabled_syncing">Auto Private DNS diaktifkan. Mengesahkan &amp; menyelaras DoT…</string>
+    <string name="msg_pdns_disabled">Auto Private DNS dimatikan.</string>
+    <string name="msg_invalid_dot_hostname">Hostname DoT tidak sah (guna domain seperti dns.google, bukan IP mentah).</string>
+    <string name="msg_custom_dot_saved">Hostname DoT tersuai disimpan: %1$s</string>
+    <string name="msg_custom_dot_cleared">Hostname DoT tersuai telah dikosongkan.</string>
+    <string name="msg_pdns_sync_triggered">Mengesahkan TLS port 853 &amp; menyelaras Private DNS…</string>
+    <string name="msg_pdns_applied">Private DNS ditetapkan ke %1$s (%2$d ms TLS).</string>
+    <string name="msg_pdns_apply_failed">Gagal kemaskini Private DNS: %1$s</string>
+    <string name="msg_pdns_probe_failed">Tiada pelayan DoT dapat dicapai pada port 853 buat masa ini.</string>
+    <string name="msg_pdns_restored">Private DNS asal dipulihkan (%1$s).</string>
+    <string name="msg_pdns_restore_failed">Gagal pulihkan Private DNS asal: %1$s</string>
 </resources>

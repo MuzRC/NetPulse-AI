@@ -36,11 +36,14 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
@@ -91,6 +94,7 @@ import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogEntry
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.PingProtocol
+import com.muzrc.netpulseai.network.PrivateDnsManager
 import com.muzrc.netpulseai.service.UpdateDownloadState
 import com.muzrc.netpulseai.ui.NetPulseViewModel
 import com.muzrc.netpulseai.ui.UpdateCheckUiState
@@ -109,7 +113,10 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val liveStatus by viewModel.liveStatus.collectAsStateWithLifecycle()
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
+    val privateDnsState by viewModel.privateDnsState.collectAsStateWithLifecycle()
+    val isSyncingPrivateDns by viewModel.isSyncingPrivateDns.collectAsStateWithLifecycle()
     val errorLogs by viewModel.errorLogs.collectAsStateWithLifecycle()
     val benchmarkResults by viewModel.benchmarkResults.collectAsStateWithLifecycle()
     val isBenchmarking by viewModel.isBenchmarking.collectAsStateWithLifecycle()
@@ -117,6 +124,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
 
     var customIpInput by remember(settings.customDnsIp) { mutableStateOf(settings.customDnsIp) }
+    var customDotHostInput by remember(settings.customDotHostname) { mutableStateOf(settings.customDotHostname) }
     var expandDnsList by remember { mutableStateOf(false) }
     var showErrorLogDialog by remember { mutableStateOf(false) }
 
@@ -124,7 +132,19 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         benchmarkResults.associateBy { it.preset.id }
     }
 
-    // Re-check permissions whenever user returns from system settings
+    val useServicePdns = liveStatus.isRunning && liveStatus.lastUpdatedMillis > 0L && liveStatus.privateDnsMode.isNotBlank()
+    val effectivePdnsSupported = if (useServicePdns) liveStatus.privateDnsSupported else privateDnsState.isSupported
+    val effectivePdnsPerm = if (useServicePdns) liveStatus.privateDnsPermGranted else privateDnsState.permissionGranted
+    val effectivePdnsMode = if (useServicePdns) liveStatus.privateDnsMode else privateDnsState.mode
+    val effectivePdnsHost = if (useServicePdns) liveStatus.privateDnsHost else privateDnsState.specifier
+    val isPdnsModeOff = effectivePdnsMode == PrivateDnsManager.MODE_OFF
+    val isPdnsStrict = effectivePdnsMode == PrivateDnsManager.MODE_HOSTNAME && effectivePdnsHost.isNotBlank()
+    val isPdnsDowngraded = settings.autoPrivateDnsEnabled &&
+        effectivePdnsSupported &&
+        effectivePdnsPerm &&
+        (isPdnsModeOff || effectivePdnsMode == PrivateDnsManager.MODE_OPPORTUNISTIC || liveStatus.privateDnsWifiFallbackActive)
+
+    // Re-check permissions & Private DNS state whenever user returns from system settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -191,7 +211,13 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.dns_ping_only_note),
+                        text = stringResource(
+                            if (settings.autoPrivateDnsEnabled && effectivePdnsPerm) {
+                                R.string.dns_active_pdns_note
+                            } else {
+                                R.string.dns_ping_only_note
+                            }
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -350,7 +376,311 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 1B. Thermal, Battery, Protocol & AI Guardrails
+        // 1B. System Private DNS Auto-Switch (Optional WRITE_SECURE_SETTINGS)
+        item {
+            val badgeColor = when {
+                !effectivePdnsSupported -> MaterialTheme.colorScheme.onSurfaceVariant
+                !effectivePdnsPerm -> StatusWarningAmber
+                !settings.autoPrivateDnsEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                isPdnsStrict -> StatusActiveGreen
+                isPdnsModeOff -> StatusDangerRed
+                else -> StatusWarningAmber
+            }
+            val badgeText = when {
+                !effectivePdnsSupported -> stringResource(R.string.pdns_badge_unsupported)
+                !effectivePdnsPerm -> stringResource(R.string.pdns_badge_adb_needed)
+                !settings.autoPrivateDnsEnabled -> stringResource(R.string.pdns_badge_off)
+                isPdnsStrict -> stringResource(R.string.pdns_badge_strict)
+                isPdnsModeOff -> stringResource(R.string.pdns_badge_fallback_off)
+                else -> stringResource(R.string.pdns_badge_fallback_auto)
+            }
+            val modeReadable = when (effectivePdnsMode) {
+                PrivateDnsManager.MODE_HOSTNAME -> stringResource(R.string.pdns_mode_hostname)
+                PrivateDnsManager.MODE_OFF -> stringResource(R.string.pdns_mode_off)
+                else -> stringResource(R.string.pdns_mode_opportunistic)
+            }
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = badgeColor
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_pdns_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_pdns_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(badgeColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeColor
+                            )
+                        }
+                    }
+
+                    // Live System Private DNS Status Box
+                    if (effectivePdnsSupported) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.pdns_live_status_fmt,
+                                    modeReadable,
+                                    effectivePdnsHost.ifBlank { "-" }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (settings.hasSavedOriginalPrivateDns) {
+                                val origDisplay = if (settings.originalPrivateDnsMode == PrivateDnsManager.MODE_HOSTNAME &&
+                                    settings.originalPrivateDnsSpecifier.isNotBlank()
+                                ) {
+                                    settings.originalPrivateDnsSpecifier
+                                } else {
+                                    settings.originalPrivateDnsMode.ifBlank { PrivateDnsManager.MODE_OPPORTUNISTIC }
+                                }
+                                Text(
+                                    text = stringResource(R.string.pdns_backup_saved_fmt, origDisplay),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // Downgrade / Unencrypted Fallback Security Warning inside Settings
+                    if (isPdnsDowngraded) {
+                        val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(warnColor.copy(alpha = 0.14f))
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = warnColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        if (isPdnsModeOff) R.string.pdns_warn_off_title
+                                        else R.string.pdns_warn_opportunistic_title
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = warnColor
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (isPdnsModeOff) R.string.pdns_warn_off_desc
+                                        else R.string.pdns_warn_opportunistic_desc
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // One-time ADB Grant Helper if WRITE_SECURE_SETTINGS not granted yet
+                    if (effectivePdnsSupported && !effectivePdnsPerm) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(StatusWarningAmber.copy(alpha = 0.12f))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pdns_adb_guide),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = viewModel.getPrivateDnsAdbCommand(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { viewModel.copyPrivateDnsAdbCommand() },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.btn_copy_adb_cmd))
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.refreshPermissions() },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(stringResource(R.string.btn_check))
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_auto_pdns_title),
+                        subtitle = stringResource(R.string.switch_auto_pdns_sub),
+                        checked = settings.autoPrivateDnsEnabled && effectivePdnsPerm,
+                        onCheckedChange = { viewModel.setAutoPrivateDnsEnabled(it) }
+                    )
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_wifi_dot_fallback_title),
+                        subtitle = stringResource(R.string.switch_wifi_dot_fallback_sub),
+                        checked = settings.wifiDotFallbackEnabled,
+                        onCheckedChange = { viewModel.setWifiDotFallbackEnabled(it) }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+
+                    // Anti-Flap Switch Cooldown Slider (60s - 600s)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.slider_pdns_cooldown),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.unit_seconds_fmt, settings.privateDnsCooldownSec),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = settings.privateDnsCooldownSec.coerceIn(60, 600).toFloat(),
+                        onValueChange = {
+                            val stepped = ((it / 30f).roundToInt() * 30).coerceIn(60, 600)
+                            viewModel.setPrivateDnsCooldownSec(stepped)
+                        },
+                        valueRange = 60f..600f,
+                        steps = 17
+                    )
+
+                    // Custom DoT Hostname Field
+                    Text(
+                        text = stringResource(R.string.pdns_custom_host_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = customDotHostInput,
+                            onValueChange = { customDotHostInput = it },
+                            placeholder = { Text(stringResource(R.string.pdns_custom_host_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = { viewModel.saveCustomDotHostname(customDotHostInput) },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.cd_save_dot_host))
+                        }
+                    }
+
+                    if (effectivePdnsSupported && effectivePdnsPerm) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { viewModel.syncPrivateDnsNow() },
+                                enabled = !isSyncingPrivateDns,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (isSyncingPrivateDns) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.btn_pdns_sync_now))
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.restoreOriginalPrivateDns() },
+                                enabled = !isSyncingPrivateDns,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.btn_pdns_restore))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1C. Thermal, Battery, Protocol & AI Guardrails
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -584,6 +914,33 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         ),
                         onAction = {
                             runCatching { context.startActivity(viewModel.getUnknownSourcesSettingsIntent()) }
+                        }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+
+                    PermissionStatusRow(
+                        title = stringResource(R.string.perm_secure_settings_title),
+                        subtitle = stringResource(
+                            when {
+                                !permissionState.privateDnsSupported -> R.string.perm_secure_settings_unsupported_sub
+                                permissionState.writeSecureSettingsGranted -> R.string.perm_secure_settings_granted_sub
+                                else -> R.string.perm_secure_settings_denied_sub
+                            }
+                        ),
+                        granted = permissionState.writeSecureSettingsGranted,
+                        actionLabel = stringResource(
+                            if (permissionState.writeSecureSettingsGranted) R.string.btn_check else R.string.btn_copy_adb_short
+                        ),
+                        onAction = {
+                            if (permissionState.writeSecureSettingsGranted) {
+                                viewModel.refreshPermissions()
+                            } else {
+                                viewModel.copyPrivateDnsAdbCommand()
+                            }
                         }
                     )
 

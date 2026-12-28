@@ -37,6 +37,9 @@ import com.muzrc.netpulseai.data.PingProtocol
 import com.muzrc.netpulseai.data.UsagePatternEntity
 import com.muzrc.netpulseai.network.DnsBenchmarkResult
 import com.muzrc.netpulseai.network.LightweightPinger
+import com.muzrc.netpulseai.network.PrivateDnsEvent
+import com.muzrc.netpulseai.network.PrivateDnsManager
+import com.muzrc.netpulseai.network.PrivateDnsSnapshot
 import com.muzrc.netpulseai.network.UpdateCheckResult
 import com.muzrc.netpulseai.network.UpdateInfo
 import com.muzrc.netpulseai.service.PulseForegroundService
@@ -46,6 +49,7 @@ import com.muzrc.netpulseai.service.UpdateDownloadState
 import com.muzrc.netpulseai.util.AppLanguage
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -55,7 +59,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -72,7 +75,9 @@ sealed class UpdateCheckUiState {
 data class PermissionHealthState(
     val notificationsGranted: Boolean = true,
     val batteryUnrestricted: Boolean = false,
-    val installPackagesGranted: Boolean = false
+    val installPackagesGranted: Boolean = false,
+    val writeSecureSettingsGranted: Boolean = false,
+    val privateDnsSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 ) {
     val allEssentialGranted: Boolean
         get() = notificationsGranted && batteryUnrestricted
@@ -89,6 +94,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     private val updateManager = app.updateManager
     private val aiEngine = AdaptiveAiEngine(app)
     private val pinger = LightweightPinger(app)
+    private val privateDnsManager = PrivateDnsManager(app)
 
     val settings: StateFlow<NetPulseSettings> = prefsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetPulseSettings())
@@ -111,6 +117,12 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     private val _permissionState = MutableStateFlow(readPermissionHealthState())
     val permissionState: StateFlow<PermissionHealthState> = _permissionState.asStateFlow()
+
+    private val _privateDnsState = MutableStateFlow(privateDnsManager.readCurrentState())
+    val privateDnsState: StateFlow<PrivateDnsSnapshot> = _privateDnsState.asStateFlow()
+
+    private val _isSyncingPrivateDns = MutableStateFlow(false)
+    val isSyncingPrivateDns: StateFlow<Boolean> = _isSyncingPrivateDns.asStateFlow()
 
     private val _selectedMilestone = MutableStateFlow(LearningMilestone.HOURS_24)
     val selectedMilestone: StateFlow<LearningMilestone> = _selectedMilestone.asStateFlow()
@@ -206,13 +218,16 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshPermissions() {
         _permissionState.value = readPermissionHealthState()
+        _privateDnsState.value = privateDnsManager.readCurrentState()
     }
 
     private fun readPermissionHealthState(): PermissionHealthState {
         return PermissionHealthState(
             notificationsGranted = areNotificationsAllowed(),
             batteryUnrestricted = isIgnoringBatteryOptimizations(),
-            installPackagesGranted = canInstallPackages()
+            installPackagesGranted = canInstallPackages(),
+            writeSecureSettingsGranted = privateDnsManager.hasWriteSecureSettingsPermission(),
+            privateDnsSupported = privateDnsManager.isSupported()
         )
     }
 
@@ -243,6 +258,188 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${app.packageName}")
         )
+    }
+
+    // --- Optional System Private DNS Control (WRITE_SECURE_SETTINGS) ---
+
+    fun getPrivateDnsAdbCommand(): String = privateDnsManager.getAdbGrantCommand()
+
+    fun copyPrivateDnsAdbCommand() {
+        val cmd = privateDnsManager.getAdbGrantCommand()
+        val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("NetPulse AI ADB Command", cmd))
+        emitMessage(locString(R.string.msg_adb_cmd_copied))
+    }
+
+    fun setAutoPrivateDnsEnabled(enabled: Boolean) {
+        if (!privateDnsManager.isSupported()) {
+            emitMessage(locString(R.string.msg_pdns_unsupported))
+            return
+        }
+        if (enabled && !privateDnsManager.hasWriteSecureSettingsPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_pdns_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setAutoPrivateDnsEnabled(enabled)
+            if (enabled) {
+                if (liveStatus.value.isRunning) {
+                    PulseForegroundService.triggerPrivateDnsSync(app)
+                    emitMessage(locString(R.string.msg_pdns_enabled_syncing))
+                } else {
+                    performDirectPrivateDnsSync(showAppliedToast = true)
+                }
+            } else {
+                _privateDnsState.value = privateDnsManager.readCurrentState()
+                emitMessage(locString(R.string.msg_pdns_disabled))
+            }
+        }
+    }
+
+    fun setWifiDotFallbackEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setWifiDotFallbackEnabled(enabled)
+            if (settings.value.autoPrivateDnsEnabled && liveStatus.value.isRunning) {
+                PulseForegroundService.triggerPrivateDnsSync(app)
+            }
+        }
+    }
+
+    fun setPrivateDnsCooldownSec(seconds: Int) {
+        viewModelScope.launch {
+            prefsRepo.setPrivateDnsCooldownSec(seconds)
+        }
+    }
+
+    fun saveCustomDotHostname(rawHostname: String): Boolean {
+        val trimmed = rawHostname.trim().lowercase()
+        if (trimmed.isNotEmpty() && !DnsPresets.isValidDotHostname(trimmed)) {
+            emitMessage(locString(R.string.msg_invalid_dot_hostname))
+            return false
+        }
+        viewModelScope.launch {
+            prefsRepo.setCustomDotHostname(trimmed)
+            if (trimmed.isEmpty()) {
+                emitMessage(locString(R.string.msg_custom_dot_cleared))
+            } else {
+                emitMessage(locString(R.string.msg_custom_dot_saved, trimmed))
+            }
+            if (settings.value.autoPrivateDnsEnabled && privateDnsManager.hasWriteSecureSettingsPermission()) {
+                if (liveStatus.value.isRunning) {
+                    PulseForegroundService.triggerPrivateDnsSync(app)
+                } else {
+                    performDirectPrivateDnsSync(showAppliedToast = false)
+                }
+            }
+        }
+        return true
+    }
+
+    fun syncPrivateDnsNow() {
+        if (_isSyncingPrivateDns.value) return
+        if (!privateDnsManager.isSupported()) {
+            emitMessage(locString(R.string.msg_pdns_unsupported))
+            return
+        }
+        if (!privateDnsManager.hasWriteSecureSettingsPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_pdns_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            if (liveStatus.value.isRunning && settings.value.autoPrivateDnsEnabled) {
+                _isSyncingPrivateDns.value = true
+                try {
+                    PulseForegroundService.triggerPrivateDnsSync(app)
+                    emitMessage(locString(R.string.msg_pdns_sync_triggered))
+                    delay(1_200L)
+                    _privateDnsState.value = privateDnsManager.readCurrentState()
+                } finally {
+                    _isSyncingPrivateDns.value = false
+                }
+            } else {
+                performDirectPrivateDnsSync(showAppliedToast = true)
+            }
+        }
+    }
+
+    private suspend fun performDirectPrivateDnsSync(showAppliedToast: Boolean) {
+        if (_isSyncingPrivateDns.value) return
+        _isSyncingPrivateDns.value = true
+        try {
+            val cfg = prefsRepo.getCurrentSettings()
+            val preferredIp = liveStatus.value.activeTargetIp.takeIf { it != "-" }
+            val candidates = DnsPresets.resolveDotCandidates(
+                selectedId = cfg.selectedDnsId,
+                customDotHostname = cfg.customDotHostname,
+                preferredIp = preferredIp
+            )
+            val reachable = privateDnsManager.findFirstReachableHost(candidates)
+            if (reachable != null) {
+                val res = privateDnsManager.applyHostname(
+                    hostname = reachable.hostname,
+                    prefsRepo = prefsRepo,
+                    eventOnSuccess = PrivateDnsEvent.SYNCED_HOST
+                )
+                _privateDnsState.value = privateDnsManager.readCurrentState()
+                if (showAppliedToast) {
+                    if (res.success) {
+                        emitMessage(locString(R.string.msg_pdns_applied, res.appliedHost, reachable.latencyMs))
+                    } else {
+                        emitMessage(
+                            locString(
+                                R.string.msg_pdns_apply_failed,
+                                res.errorMessage ?: locString(R.string.err_unknown)
+                            )
+                        )
+                    }
+                }
+            } else {
+                _privateDnsState.value = privateDnsManager.readCurrentState()
+                if (showAppliedToast) {
+                    emitMessage(locString(R.string.msg_pdns_probe_failed))
+                }
+            }
+        } finally {
+            _isSyncingPrivateDns.value = false
+        }
+    }
+
+    fun restoreOriginalPrivateDns() {
+        if (!privateDnsManager.isSupported()) {
+            emitMessage(locString(R.string.msg_pdns_unsupported))
+            return
+        }
+        if (!privateDnsManager.hasWriteSecureSettingsPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_pdns_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            // Turn off auto-switch first so background engine does not overwrite restored DNS
+            prefsRepo.setAutoPrivateDnsEnabled(false)
+            val res = privateDnsManager.restoreOriginalDns(prefsRepo)
+            _privateDnsState.value = privateDnsManager.readCurrentState()
+            if (liveStatus.value.isRunning) {
+                PulseForegroundService.triggerImmediateCycle(app)
+            }
+            if (res.success) {
+                val modeDesc = if (res.appliedMode == PrivateDnsManager.MODE_HOSTNAME && res.appliedHost.isNotBlank()) {
+                    res.appliedHost
+                } else {
+                    res.appliedMode
+                }
+                emitMessage(locString(R.string.msg_pdns_restored, modeDesc))
+            } else {
+                emitMessage(
+                    locString(
+                        R.string.msg_pdns_restore_failed,
+                        res.errorMessage ?: locString(R.string.err_unknown)
+                    )
+                )
+            }
+        }
     }
 
     // --- Ping Engine Control ---
@@ -341,7 +538,11 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     fun setSelectedDns(dnsId: String) {
         viewModelScope.launch {
             prefsRepo.setSelectedDns(dnsId)
-            PulseForegroundService.triggerImmediateCycle(app)
+            if (settings.value.autoPrivateDnsEnabled && liveStatus.value.isRunning) {
+                PulseForegroundService.triggerPrivateDnsSync(app)
+            } else {
+                PulseForegroundService.triggerImmediateCycle(app)
+            }
             val display = DnsPresets.displayNameFor(app, dnsId, settings.value.customDnsIp)
             emitMessage(locString(R.string.msg_dns_updated, display))
         }

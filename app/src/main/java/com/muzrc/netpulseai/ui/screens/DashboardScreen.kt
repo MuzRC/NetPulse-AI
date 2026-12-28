@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SignalCellularOff
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Warning
@@ -71,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ai.NetworkKind
 import com.muzrc.netpulseai.data.DnsPresets
+import com.muzrc.netpulseai.network.PrivateDnsManager
 import com.muzrc.netpulseai.ui.NetPulseViewModel
 import com.muzrc.netpulseai.ui.components.LatencySparkBarChart
 import com.muzrc.netpulseai.ui.components.MetricMiniCard
@@ -93,11 +96,13 @@ fun DashboardScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val recentLogs by viewModel.recentLogs.collectAsStateWithLifecycle()
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
+    val privateDnsState by viewModel.privateDnsState.collectAsStateWithLifecycle()
+    val isSyncingPrivateDns by viewModel.isSyncingPrivateDns.collectAsStateWithLifecycle()
 
     var showImportDialog by remember { mutableStateOf(false) }
     var importJsonText by remember { mutableStateOf("") }
 
-    // Refresh permissions whenever user returns to the app screen
+    // Refresh permissions & Private DNS snapshot whenever user returns to the app screen
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -130,6 +135,18 @@ fun DashboardScreen(
     } else {
         status.decisionReason
     }
+
+    // Resolve live system Private DNS state
+    val useServicePdns = status.isRunning && status.lastUpdatedMillis > 0L && status.privateDnsMode.isNotBlank()
+    val effectivePdnsSupported = if (useServicePdns) status.privateDnsSupported else privateDnsState.isSupported
+    val effectivePdnsPerm = if (useServicePdns) status.privateDnsPermGranted else privateDnsState.permissionGranted
+    val effectivePdnsMode = if (useServicePdns) status.privateDnsMode else privateDnsState.mode
+    val effectivePdnsHost = if (useServicePdns) status.privateDnsHost else privateDnsState.specifier
+    val isPdnsModeOff = effectivePdnsMode == PrivateDnsManager.MODE_OFF
+    val isPdnsDowngraded = settings.autoPrivateDnsEnabled &&
+        effectivePdnsSupported &&
+        effectivePdnsPerm &&
+        (isPdnsModeOff || effectivePdnsMode == PrivateDnsManager.MODE_OPPORTUNISTIC || status.privateDnsWifiFallbackActive)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -237,6 +254,72 @@ fun DashboardScreen(
             }
         }
 
+        // Private DNS Downgrade / Unencrypted Fallback Security Warning Banner
+        if (isPdnsDowngraded) {
+            item {
+                val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = warnColor.copy(alpha = 0.14f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = warnColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        if (isPdnsModeOff) R.string.pdns_warn_off_title
+                                        else R.string.pdns_warn_opportunistic_title
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = warnColor
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (isPdnsModeOff) R.string.pdns_warn_off_desc
+                                        else R.string.pdns_warn_opportunistic_desc
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { viewModel.syncPrivateDnsNow() },
+                                enabled = !isSyncingPrivateDns
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(R.string.btn_pdns_retry_dot))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Main Engine Status Card & Start/Stop Button
         item {
             Card(
@@ -281,7 +364,7 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (status.lastLatencyMs >= 0 && status.lastPingSuccess) {
                                     "${status.lastLatencyMs} ms"
@@ -297,6 +380,35 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (settings.autoPrivateDnsEnabled && effectivePdnsSupported && effectivePdnsPerm) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                val strictActive = effectivePdnsMode == PrivateDnsManager.MODE_HOSTNAME &&
+                                    effectivePdnsHost.isNotBlank()
+                                val pdnsTint = when {
+                                    strictActive -> StatusActiveGreen
+                                    isPdnsModeOff -> StatusDangerRed
+                                    else -> StatusWarningAmber
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = if (strictActive) Icons.Rounded.Lock else Icons.Rounded.Warning,
+                                        contentDescription = null,
+                                        tint = pdnsTint,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = when {
+                                            strictActive -> stringResource(R.string.pdns_dash_strict_fmt, effectivePdnsHost)
+                                            isPdnsModeOff -> stringResource(R.string.pdns_dash_off)
+                                            else -> stringResource(R.string.pdns_dash_opportunistic)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = pdnsTint
+                                    )
+                                }
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
