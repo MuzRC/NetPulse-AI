@@ -18,14 +18,17 @@ import com.muzrc.netpulseai.NetPulseApp
 import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
+import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.AppUpdateManager
 import com.muzrc.netpulseai.network.UpdateInfo
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -62,14 +65,16 @@ sealed class UpdateDownloadState {
  * Dedicated Background Service for APK Update Downloads:
  * - Continues downloading smoothly even with the screen turned off (ForegroundService + PARTIAL_WAKE_LOCK)
  * - Verifies exact byte size & SHA-256 via AppUpdateManager
- * - Marks ReadyToInstall & posts a clean notification opening Settings -> Install Update Now
- *   (no unsafe background activity auto-launch that can collide with manual taps)
+ * - If optional Shizuku Silent Auto-Install is enabled and ready, installs automatically after
+ *   safely pausing PulseForegroundService; otherwise falls back cleanly to ReadyToInstall
+ *   (PackageInstaller.Session flow) with zero install freeze.
  */
 class UpdateDownloadService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var notificationManager: NotificationManager
     private lateinit var updateManager: AppUpdateManager
+    private lateinit var prefsRepo: UserPreferencesRepository
 
     private var downloadJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -85,7 +90,9 @@ class UpdateDownloadService : Service() {
         LocaleManager.init(this)
         ErrorLogManager.init(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        updateManager = (application as NetPulseApp).updateManager
+        val app = application as NetPulseApp
+        updateManager = app.updateManager
+        prefsRepo = app.preferencesRepository
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -103,7 +110,6 @@ class UpdateDownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        // Prevent concurrent downloads that could corrupt the APK file
         if (downloadJob?.isActive == true) {
             return START_NOT_STICKY
         }
@@ -161,6 +167,34 @@ class UpdateDownloadService : Service() {
                 result.fold(
                     onSuccess = { verifiedFile ->
                         val verifiedSize = verifiedFile.length()
+                        val settings = runCatching { prefsRepo.getCurrentSettings() }.getOrNull()
+                        val trySilentShizuku = settings?.shizukuSilentInstallEnabled == true &&
+                            ShizukuBridge.isReady()
+
+                        if (trySilentShizuku) {
+                            markInstalling(verifiedFile, info.versionName, verifiedSize)
+                            val wasRunning = PulseForegroundService.liveStatus.value.isRunning
+                            if (wasRunning) {
+                                PulseForegroundService.pauseForUpdate(this@UpdateDownloadService)
+                                delay(350L)
+                            }
+                            val silentResult = updateManager.installApkViaShizuku(verifiedFile)
+                            if (silentResult.isSuccess) {
+                                clearAfterSuccess()
+                                return@fold
+                            } else {
+                                ErrorLogManager.logDetails(
+                                    ErrorCategory.UPDATE,
+                                    "UpdateDownloadService.shizukuSilentInstall",
+                                    silentResult.exceptionOrNull()?.localizedMessage ?: "Shizuku silent install fallback",
+                                    "Falling back to PackageInstaller.Session prompt"
+                                )
+                                if (wasRunning && !PulseForegroundService.liveStatus.value.isRunning) {
+                                    runCatching { PulseForegroundService.start(this@UpdateDownloadService) }
+                                }
+                            }
+                        }
+
                         _downloadState.value = UpdateDownloadState.ReadyToInstall(
                             apkFile = verifiedFile,
                             versionName = info.versionName,

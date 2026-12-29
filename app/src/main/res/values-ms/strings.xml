@@ -498,4 +498,69 @@
     <string name="msg_pdns_probe_failed">Tiada pelayan DoT dapat dicapai pada port 853 buat masa ini.</string>
     <string name="msg_pdns_restored">Private DNS asal dipulihkan (%1$s).</string>
     <string name="msg_pdns_restore_failed">Gagal pulihkan Private DNS asal: %1$s</string>
+
+    <!-- Integrasi Shizuku & Kawalan Sistem WRITE_SECURE_SETTINGS (Fasa 3B) -->
+    <string name="settings_shizuku_title">Integrasi Shizuku (Shell UID 2000)</string>
+    <string name="settings_shizuku_sub">Kuasa shell pilihan untuk auto-izin 1-klik, pulih radio sebenar, telemetri &amp; pasang senyap.</string>
+    <string name="shizuku_badge_ready">Sedia</string>
+    <string name="shizuku_badge_perm_needed">Perlu Izin</string>
+    <string name="shizuku_badge_offline">Tidak Aktif</string>
+    <string name="shizuku_badge_outdated">Kemaskini Shizuku</string>
+    <string name="shizuku_status_ready_fmt">Shizuku v%1$d aktif (UID %2$d) • Servis %3$s</string>
+    <string name="shizuku_svc_bound">bersambung</string>
+    <string name="shizuku_svc_standby">siap sedia</string>
+    <string name="shizuku_offline_guide">Hidupkan Shizuku melalui Wireless Debugging dahulu untuk buka auto-izin 1-klik dan kawalan shell lanjutan.</string>
+    <string name="shizuku_perm_guide">Shizuku sedang berjalan. Benarkan NetPulse AI bersambung ke Shizuku.</string>
+    <string name="btn_shizuku_request_perm">Benarkan Shizuku</string>
+    <string name="btn_shizuku_auto_grant">Auto-Izin 1-Klik (WSS + Bateri)</string>
+    <string name="btn_shizuku_grant_short">Auto-Izin</string>
+    <string name="switch_shizuku_radio_title">Pemulihan Radio Zombie Sebenar</string>
+    <string name="switch_shizuku_radio_sub">Reset data mudah alih atau Wi-Fi (svc data/wifi) selepas 4+ timeout semasa skrin menyala.</string>
+    <string name="slider_shizuku_recovery_cooldown">Tempoh Bertenang Reset Radio (Anti-Flap)</string>
+    <string name="switch_shizuku_silent_update_title">Auto-Pasang Kemaskini Senyap</string>
+    <string name="switch_shizuku_silent_update_sub">Pasang APK GitHub yang disahkan secara automatik via Shizuku (fallback selamat jika tidak aktif).</string>
+    <string name="switch_shizuku_telemetry_title">Telemetri Isyarat Tanpa GPS</string>
+    <string name="switch_shizuku_telemetry_sub">Baca RSRP 4G/5G (dBm) &amp; kelajuan Wi-Fi sebenar via shell tanpa izin lokasi.</string>
+    <string name="switch_shizuku_datasaver_title">Data Saver Sistem Semasa Tidur AI</string>
+    <string name="switch_shizuku_datasaver_sub">Aktifkan restrict-background semasa Tidur AI / Eco Bateri dan pulihkan bila bangun.</string>
+    <string name="btn_shizuku_test_radio">Uji Reset Radio</string>
+
+    <string name="settings_wss_tweaks_title">Kawalan Sistem Tambahan (WSS)</string>
+    <string name="settings_wss_tweaks_sub">Guna WRITE_SECURE_SETTINGS terus (kekal aktif 24/7 selepas reboot tanpa Shizuku).</string>
+    <string name="wss_badge_active">Dibuka</string>
+    <string name="wss_badge_locked">Perlu WSS</string>
+    <string name="wss_live_status_fmt">Siaga 4G: %1$s • Imbas Wi-Fi: %2$s • Penjimat: %3$s</string>
+    <string name="wss_val_on">Aktif</string>
+    <string name="wss_val_off">Mati</string>
+    <string name="wss_val_unknown">--</string>
+    <string name="switch_wss_mobile_always_title">Henti Siaga 4G Semasa Wi-Fi &amp; Tidur</string>
+    <string name="switch_wss_mobile_always_sub">Tetapkan mobile_data_always_on = 0 semasa Wi-Fi/Tidur AI untuk kurangkan haba modem &amp; bateri.</string>
+    <string name="switch_wss_wifi_scan_title">Henti Imbasan Wi-Fi Latar Belakang</string>
+    <string name="switch_wss_wifi_scan_sub">Tetapkan wifi_scan_always_enabled = 0 semasa Tidur AI / Eco dan pulihkan bila bangun.</string>
+    <string name="switch_wss_thermal_saver_title">Auto Penjimat Bateri Semasa Panas/Eco</string>
+    <string name="switch_wss_thermal_saver_sub">Aktifkan Battery Saver Android semasa Pelindung Haba atau Eco Bateri (jika tidak dicas).</string>
+    <string name="btn_wss_restore_all">Pulih Semua Tetapan Sistem Asal</string>
+
+    <string name="dash_shizuku_ready">Shizuku Sedia</string>
+    <string name="dash_power_tweak_active">Jimat Kuasa Aktif</string>
+    <string name="sub_signal_dbm_bars">%1$d dBm • %2$d/4 bar</string>
+    <string name="sub_signal_dbm_only">%1$d dBm</string>
+    <string name="sub_wifi_dbm_speed">%1$d dBm • %2$d Mbps</string>
+    <string name="sub_zombie_and_radio">Beku: %1$dx • Radio: %2$dx</string>
+
+    <string name="msg_shizuku_not_running">Servis Shizuku belum berjalan. Hidupkan aplikasi Shizuku dahulu.</string>
+    <string name="msg_shizuku_outdated">Sila kemaskini Shizuku ke versi 11 atau lebih baharu.</string>
+    <string name="msg_shizuku_perm_requested">Permintaan kebenaran Shizuku telah dibuka.</string>
+    <string name="msg_shizuku_already_granted">Akses Shizuku telah pun dibenarkan.</string>
+    <string name="msg_shizuku_required_feature">Benarkan Shizuku dahulu untuk mengaktifkan ciri shell ini.</string>
+    <string name="msg_shizuku_grant_all_ok">Auto-izin berjaya: WRITE_SECURE_SETTINGS &amp; pengecualian bateri diaktifkan.</string>
+    <string name="msg_shizuku_grant_partial">Auto-izin separa — WSS: %1$s, Bateri: %2$s.</string>
+    <string name="msg_shizuku_grant_failed">Auto-izin gagal melalui Shizuku. Semak status Shizuku.</string>
+    <string name="msg_shizuku_radio_reset_ok">Sambungan radio berjaya disegarkan via Shizuku.</string>
+    <string name="msg_shizuku_radio_reset_fail">Gagal segar semula radio: %1$s</string>
+    <string name="msg_shizuku_radio_no_net">Tiada sambungan Wi-Fi atau Data Mudah Alih aktif untuk disegarkan.</string>
+    <string name="msg_shizuku_silent_installing">Memasang v%1$s secara senyap melalui Shizuku…</string>
+    <string name="msg_wss_perm_required">Beri izin WRITE_SECURE_SETTINGS dahulu (melalui Auto-Izin Shizuku atau ADB).</string>
+    <string name="msg_wss_restored_ok">Semua tetapan sistem asal berjaya dipulihkan.</string>
+    <string name="msg_wss_restored_fail">Gagal memulihkan satu atau lebih tetapan sistem.</string>
 </resources>

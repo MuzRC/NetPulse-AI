@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-28 (Fasa 2: UI, Amaran Fallback Private DNS, Dwibahasa & Workflow Auto-Run)
+Kemaskini Terakhir: 2026-12-29 (Fasa 3B [2/2]: UI Shizuku, Auto-Grant 1-Klik, Kawalan WSS & Dwibahasa)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -8,7 +8,7 @@ Kemaskini Terakhir: 2026-12-28 (Fasa 2: UI, Amaran Fallback Private DNS, Dwibaha
 2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks juga perlu dikemaskini setiap kali fail ZIP dijana.
 3. Jangan jana kod tanpa arahan daripada pengguna.
 4. Bagi arahan Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail melalui Termux.
-5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan Termux untuk menyalin fail ke folder berasingan di dalam folder Download telefon (contohnya /sdcard/Download/semakan1/).
+5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan Termux untuk menyalin fail ke folder berasingan di dalam folder Download telefon (contohnya /sdcard/Download/Pulse_semakan1/, format nama fail: Pulse_xxx.txt).
 6. Jika kerja jana fail terlalu panjang, sentiasa guna cara jana berfasa dan maklumkan kepada pengguna. Semasa kerja berfasa, jangan jana semula fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
 7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
 8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
@@ -22,57 +22,67 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 .
 ├── .github
 │   └── workflows
-│       └── build-apk.yml          [DIUBAH - Fasa 2: Auto-Run push main + workflow_dispatch]
+│       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Fasa 3B]
 ├── README.md
 ├── app
-│   ├── build.gradle.kts
-│   ├── proguard-rules.pro
+│   ├── build.gradle.kts                                    [DIUBAH - Fasa 3A]
+│   ├── proguard-rules.pro                                  [DIUBAH - Fasa 3A]
 │   └── src
 │       └── main
 │           ├── AndroidManifest.xml
+│           ├── aidl
+│           │   └── com
+│           │       └── muzrc
+│           │           └── netpulseai
+│           │               └── shizuku
+│           │                   └── IShellUserService.aidl  [DITAMBAH - Fasa 3A]
 │           ├── java
-│               └── com
-│                   └── muzrc
-│                       └── netpulseai
-│                           ├── MainActivity.kt
-│                           ├── NetPulseApp.kt
-│                           ├── ai
-│                           │   ├── AdaptiveAiEngine.kt
-│                           │   ├── DailyTrainerWorker.kt
-│                           │   └── SensorMonitor.kt
-│                           ├── data
-│                           │   ├── AppDao.kt
-│                           │   ├── AppDatabase.kt
-│                           │   ├── DiagnosticJsonHelper.kt
-│                           │   ├── DnsPresets.kt
-│                           │   ├── Entities.kt
-│                           │   ├── ErrorLogManager.kt
-│                           │   └── UserPreferences.kt
-│                           ├── network
-│                           │   ├── AppUpdateManager.kt
-│                           │   ├── LightweightPinger.kt
-│                           │   └── PrivateDnsManager.kt   [DITAMBAH - Fasa 1]
-│                           ├── service
-│                           │   ├── BootReceiver.kt
-│                           │   ├── InstallResultReceiver.kt
-│                           │   ├── PulseForegroundService.kt
-│                           │   └── UpdateDownloadService.kt
-│                           ├── ui
-│                           │   ├── NetPulseViewModel.kt   [DIUBAH - Fasa 2]
-│                           │   ├── components
-│                           │   │   └── CommonWidgets.kt
-│                           │   ├── screens
-│                           │   │   ├── DashboardScreen.kt [DIUBAH - Fasa 2]
-│                           │   │   ├── DataTrafficScreen.kt
-│                           │   │   ├── PatternScreen.kt
-│                           │   │   └── SettingsScreen.kt  [DIUBAH - Fasa 2]
-│                           │   └── theme
-│                           │       ├── Color.kt
-│                           │       └── Theme.kt
-│                           └── util
-│                               └── LocaleManager.kt
+│           │   └── com
+│           │       └── muzrc
+│           │           └── netpulseai
+│           │               ├── MainActivity.kt
+│           │               ├── NetPulseApp.kt              [DIUBAH - Fasa 3A]
+│           │               ├── ai
+│           │               │   ├── AdaptiveAiEngine.kt
+│           │               │   ├── DailyTrainerWorker.kt
+│           │               │   └── SensorMonitor.kt        [DIUBAH - Fasa 3A]
+│           │               ├── data
+│           │               │   ├── AppDao.kt
+│           │               │   ├── AppDatabase.kt
+│           │               │   ├── DiagnosticJsonHelper.kt [DIUBAH - Fasa 3A]
+│           │               │   ├── DnsPresets.kt
+│           │               │   ├── Entities.kt
+│           │               │   ├── ErrorLogManager.kt
+│           │               │   └── UserPreferences.kt      [DIUBAH - Fasa 3A]
+│           │               ├── network
+│           │               │   ├── AppUpdateManager.kt     [DIUBAH - Fasa 3A]
+│           │               │   ├── LightweightPinger.kt
+│           │               │   ├── PrivateDnsManager.kt
+│           │               │   └── SystemSettingsManager.kt [DITAMBAH - Fasa 3A]
+│           │               ├── service
+│           │               │   ├── BootReceiver.kt
+│           │               │   ├── InstallResultReceiver.kt
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 3A]
+│           │               │   └── UpdateDownloadService.kt  [DIUBAH - Fasa 3A]
+│           │               ├── shizuku
+│           │               │   ├── ShellUserService.kt     [DITAMBAH - Fasa 3A]
+│           │               │   └── ShizukuBridge.kt        [DITAMBAH - Fasa 3A]
+│           │               ├── ui
+│           │               │   ├── NetPulseViewModel.kt    [DIUBAH - Fasa 3B]
+│           │               │   ├── components
+│           │               │   │   └── CommonWidgets.kt
+│           │               │   ├── screens
+│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Fasa 3B]
+│           │               │   │   ├── DataTrafficScreen.kt
+│           │               │   │   ├── PatternScreen.kt
+│           │               │   │   └── SettingsScreen.kt   [DIUBAH - Fasa 3B]
+│           │               │   └── theme
+│           │               │       ├── Color.kt
+│           │               │       └── Theme.kt
+│           │               └── util
+│           │                   └── LocaleManager.kt
 │           └── res
 │               ├── drawable
 │               │   ├── ic_launcher_background.xml
@@ -82,10 +92,10 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
 │               ├── values
-│               │   ├── strings.xml                        [DIUBAH - Fasa 2]
+│               │   ├── strings.xml                         [DIUBAH - Fasa 3B]
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   └── strings.xml                        [DIUBAH - Fasa 2]
+│               │   └── strings.xml                         [DIUBAH - Fasa 3B]
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -96,23 +106,22 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 ├── settings.gradle.kts
 └── version.json
 
-27 directories, 49 files
+33 directories, 53 files
 
-[REKOD PERUBAHAN FAIL - FASA 2 AUTO PRIVATE DNS & WORKFLOW AUTO-RUN]
-- DITAMBAH: Tiada (fail Fasa 1 tidak dijana semula mengikut Peraturan #6).
-- DIUBAH:
-  * .github/workflows/build-apk.yml (aktifkan auto-run pada push ke branch main dengan paths-ignore untuk version.json/README.md/PANDUAN_HANDOFF_AI.txt, pengawal [skip ci], concurrency selamat, dan kekalkan workflow_dispatch).
-  * app/src/main/java/com/muzrc/netpulseai/ui/NetPulseViewModel.kt (tambah status WRITE_SECURE_SETTINGS & PrivateDnsSnapshot, salin arahan ADB, suis Auto Private DNS & fallback Wi-Fi, pelaras cooldown, custom DoT hostname, Sync DoT & Restore Original DNS; mengekalkan semua fungsi kemas kini manual & PackageInstaller.Session).
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/DashboardScreen.kt (tambah banner amaran keselamatan jelas bila Private DNS jatuh ke mod OFF atau Automatik/Opportunistic lengkap dengan butang Cuba Pulih DoT + indikator status DoT pada kad utama).
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt (tambah kad Private DNS Sistem dalam Seksyen 1, kotak amaran fallback OFF/Opportunistic, panduan & salin arahan ADB, suis optional, slider cooldown anti-flap 60-600s, custom DoT hostname, butang Selaras/Pulih Asal, serta baris status izin WRITE_SECURE_SETTINGS dalam Seksyen 2).
-  * app/src/main/res/values/strings.xml (tambah semua teks EN Private DNS & amaran keselamatan dengan escape tanda petik yang sah untuk AAPT2).
-  * app/src/main/res/values-ms/strings.xml (tambah semua teks MS Private DNS & amaran keselamatan dengan escape tanda petik yang sah untuk AAPT2).
-  * PANDUAN_HANDOFF_AI.txt (kemaskini status Fasa 2 & rekod struktur 49 fail).
+[REKOD PERUBAHAN FAIL - FASA 3B (2/2) UI SHIZUKU, KAWALAN WSS & DWIBAHASA]
+- DITAMBAH: Tiada (semua fail teras Fasa 3A kekal & tidak dijana semula mengikut Peraturan #6).
+- DIUBAH (6 fail):
+  * app/src/main/java/com/muzrc/netpulseai/ui/NetPulseViewModel.kt (tambah aliran shizukuStatus & systemTweaksState, permintaan izin Shizuku, Auto-Grant 1-Klik WRITE_SECURE_SETTINGS + pengecualian bateri, suis pemulihan radio zombie + cooldown + ujian reset radio, suis silent auto-install + sokongan pada installVerifiedApk, telemetri isyarat tanpa GPS, Data Saver tidur AI, 3 suis kawalan sistem WRITE_SECURE_SETTINGS + butang Pulih Semua Tetapan Sistem Asal).
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt (tambah kad Kawalan Sistem Tambahan WRITE_SECURE_SETTINGS dalam Seksyen 1, kad Integrasi Shizuku UID 2000 & Auto-Grant 1-Klik dalam Seksyen 2, serta butang pantas Auto-Izin Shizuku pada kad Private DNS & baris izin WRITE_SECURE_SETTINGS).
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/DashboardScreen.kt (papar lencana Shizuku Sedia & Jimat Kuasa Aktif, teknologi rangkaian 4G/5G/Wi-Fi + dBm + kelajuan pautan Mbps pada kad Rangkaian, serta kaunter pemulihan radio pada kad Data Ping Sesi).
+  * app/src/main/res/values/strings.xml (tambah semua rentetan EN Shizuku & WSS dengan escape AAPT2 sah).
+  * app/src/main/res/values-ms/strings.xml (tambah semua rentetan MS Shizuku & WSS dengan escape AAPT2 sah).
+  * PANDUAN_HANDOFF_AI.txt (kemaskini status akhir Fasa 3B & arahan Termux).
 - DIPADAM: Tiada.
 - SKEMA ROOM DATABASE: Kekal tidak berubah.
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- Butang kemas kini manual dalam aplikasi kekal utuh pada SettingsScreen.kt Seksyen 4A, NetPulseViewModel.kt, UpdateDownloadService.kt (muat turun latar belakang semasa skrin padam), AppUpdateManager.kt (PackageInstaller.Session + SHA-256), InstallResultReceiver.kt, dan jeda selamat ACTION_PAUSE_FOR_UPDATE pada PulseForegroundService.kt bagi mengelakkan install freeze.
+- Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal utuh: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz + SHA-256, pilihan auto-pasang senyap via Shizuku (ParcelFileDescriptor stream) apabila diaktifkan & Shizuku sedia, serta fallback automatik ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE untuk mengelakkan install freeze.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -123,22 +132,25 @@ REKOD STATUS KERJA (PERATURAN #7)
 - Patch Logik Enjin #1 (v1.0.24): Hysteresis haba 1.5C, maxTempC sebenar, thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay.
 - Patch Pembaikan In-App Updater #1: PackageInstaller.Session, InstallResultReceiver, ACTION_PAUSE_FOR_UPDATE, auto-sambung ACTION_MY_PACKAGE_REPLACED & UX Installing.
 - Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 + Hotfix Escape Build #1.
-- AUTO PRIVATE DNS FASA 1 (SIAP - NetPulse-AI_PrivateDNS_Phase1.zip):
-  * AndroidManifest.xml (WRITE_SECURE_SETTINGS optional), network/PrivateDnsManager.kt (TLS port 853 + captive portal + backup/restore), data/DnsPresets.kt (dotHostname + validasi), data/UserPreferences.kt (7 kunci DataStore baharu), service/PulseForegroundService.kt (mod penuh dengan cooldown & patuh Thermal/Battery/AI Sleep/Doze).
-- AUTO PRIVATE DNS FASA 2 + WORKFLOW AUTO-RUN (SIAP - NetPulse-AI_PrivateDNS_Phase2.zip):
-  * Tukar .github/workflows/build-apk.yml kepada auto-run setiap push ke main (dengan perlindungan loop version.json / [skip ci]) sambil kekalkan workflow_dispatch.
-  * Kemaskini NetPulseViewModel.kt, DashboardScreen.kt, SettingsScreen.kt, res/values/strings.xml (EN), res/values-ms/strings.xml (MS), dan PANDUAN_HANDOFF_AI.txt.
-  * Tambah amaran UI yang jelas apabila Private DNS jatuh ke mod OFF atau Automatik/Opportunistic (risiko DNS tanpa enkripsi) pada Dashboard & Tetapan.
+- AUTO PRIVATE DNS FASA 1 & FASA 2 + WORKFLOW AUTO-RUN: SIAP & lulus binaan APK di GitHub Actions.
+- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 1 / FASA 3A (SIAP - NetPulse-AI_ShizukuWSS_Fasa1_2.zip):
+  * Shizuku SDK 13.1.5 + AIDL ShellUserService + ShizukuBridge + SystemSettingsManager + PulseForegroundService + UpdateDownloadService + AppUpdateManager + SensorMonitor + UserPreferences + DiagnosticJsonHelper.
+- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 2 / FASA 3B (SIAP - NetPulse-AI_ShizukuWSS_Fasa2.zip):
+  * UI penuh SettingsScreen, DashboardScreen, NetPulseViewModel, dwibahasa EN/MS & PANDUAN_HANDOFF_AI.txt.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_PrivateDNS_Phase2.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main (GitHub Actions akan bina APK release secara automatik).
+- Ekstrak Fasa 1 (jika belum) dan Fasa 2 ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main untuk binaan automatik APK di GitHub Actions.
 
 [DALAM PERANCANGAN]
 - Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi).
-- Beri izin sekali melalui ADB: adb shell pm grant com.muzrc.netpulseai android.permission.WRITE_SECURE_SETTINGS
-- Uji suis Auto Private DNS, amaran UI bila Wi-Fi jatuh ke mod OFF / Opportunistic, butang Selaras DoT & Pulih Asal, serta semak laporan diagnostik 24-72 jam.
+- Hidupkan Shizuku, tekan "Benarkan Shizuku" -> "Auto-Izin 1-Klik (WSS + Bateri)" dalam Tetapan.
+- Aktifkan ciri pilihan (Telemetri Isyarat Tanpa GPS, Pemulihan Radio Zombie, Auto-Pasang Senyap, Kawalan Sistem WSS) dan uji kestabilan serta semak laporan JSON diagnostik baharu.
 
 ================================================================================
 ARAHAN PANTAS TERMUX (UNZIP + GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_PrivateDNS_Phase2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 2: UI Private DNS, amaran fallback, dwibahasa & workflow auto-run") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+# Jika Fasa 1 SUDAH diekstrak sebelum ini:
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 3B (2/2): UI Shizuku, Auto-Grant 1-Klik, kawalan WSS & dwibahasa") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+
+# Jika Fasa 1 & Fasa 2 BELUM diekstrak lagi (gabung terus sekali push):
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa1_2.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 3A+3B: Integrasi penuh Shizuku UID 2000 & kawalan WRITE_SECURE_SETTINGS") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

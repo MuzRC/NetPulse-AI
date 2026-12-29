@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.SignalCellularOff
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Warning
@@ -97,12 +98,13 @@ fun DashboardScreen(
     val recentLogs by viewModel.recentLogs.collectAsStateWithLifecycle()
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
     val privateDnsState by viewModel.privateDnsState.collectAsStateWithLifecycle()
+    val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
     val isSyncingPrivateDns by viewModel.isSyncingPrivateDns.collectAsStateWithLifecycle()
 
     var showImportDialog by remember { mutableStateOf(false) }
     var importJsonText by remember { mutableStateOf("") }
 
-    // Refresh permissions & Private DNS snapshot whenever user returns to the app screen
+    // Refresh permissions, Shizuku & Private DNS snapshot whenever user returns to the app screen
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -147,6 +149,8 @@ fun DashboardScreen(
         effectivePdnsSupported &&
         effectivePdnsPerm &&
         (isPdnsModeOff || effectivePdnsMode == PrivateDnsManager.MODE_OPPORTUNISTIC || status.privateDnsWifiFallbackActive)
+
+    val effectiveShizukuReady = shizukuStatus.isReady || (status.shizukuAvailable && status.shizukuPermGranted)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -409,6 +413,48 @@ fun DashboardScreen(
                                     )
                                 }
                             }
+                            if (effectiveShizukuReady || status.systemPowerTweakActive) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (effectiveShizukuReady) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Terminal,
+                                                contentDescription = null,
+                                                tint = StatusPeakCyan,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = stringResource(R.string.dash_shizuku_ready),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = StatusPeakCyan
+                                            )
+                                        }
+                                    }
+                                    if (status.systemPowerTweakActive) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Bolt,
+                                                contentDescription = null,
+                                                tint = StatusActiveGreen,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Text(
+                                                text = stringResource(R.string.dash_power_tweak_active),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = StatusActiveGreen
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -527,24 +573,50 @@ fun DashboardScreen(
                     NetworkKind.MOBILE -> Icons.Rounded.SignalCellularAlt
                     else -> Icons.Rounded.SignalCellularOff
                 }
-                val signalSub = if (status.signalLevel >= 0) {
-                    stringResource(R.string.sub_signal_bars, status.signalLevel)
-                } else {
-                    stringResource(R.string.sub_active_pings, status.sessionPingCount)
+                val netValue = status.networkTechLabel.ifBlank {
+                    stringResource(status.networkKind.labelRes)
+                }
+                val signalSub = when {
+                    status.networkKind == NetworkKind.WIFI &&
+                        status.signalDbm != Int.MIN_VALUE &&
+                        status.wifiLinkSpeedMbps > 0 -> {
+                        stringResource(R.string.sub_wifi_dbm_speed, status.signalDbm, status.wifiLinkSpeedMbps)
+                    }
+                    status.signalDbm != Int.MIN_VALUE && status.signalLevel >= 0 -> {
+                        stringResource(R.string.sub_signal_dbm_bars, status.signalDbm, status.signalLevel)
+                    }
+                    status.signalDbm != Int.MIN_VALUE -> {
+                        stringResource(R.string.sub_signal_dbm_only, status.signalDbm)
+                    }
+                    status.signalLevel >= 0 -> {
+                        stringResource(R.string.sub_signal_bars, status.signalLevel)
+                    }
+                    else -> {
+                        stringResource(R.string.sub_active_pings, status.sessionPingCount)
+                    }
                 }
                 MetricMiniCard(
                     title = stringResource(R.string.card_network),
-                    value = stringResource(status.networkKind.labelRes),
+                    value = netValue,
                     subtitle = signalSub,
                     icon = netIcon,
                     accentColor = StatusPeakCyan,
                     modifier = Modifier.weight(1f)
                 )
 
+                val sessionSub = if (status.sessionRadioRecoveries > 0) {
+                    stringResource(
+                        R.string.sub_zombie_and_radio,
+                        status.sessionZombieRecoveries,
+                        status.sessionRadioRecoveries
+                    )
+                } else {
+                    stringResource(R.string.sub_zombie_recoveries, status.sessionZombieRecoveries)
+                }
                 MetricMiniCard(
                     title = stringResource(R.string.card_session_ping_data),
                     value = formatBytesReadable(status.sessionAppBytes),
-                    subtitle = stringResource(R.string.sub_zombie_recoveries, status.sessionZombieRecoveries),
+                    subtitle = sessionSub,
                     icon = Icons.Rounded.Bolt,
                     accentColor = StatusActiveGreen,
                     modifier = Modifier.weight(1f)

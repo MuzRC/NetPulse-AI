@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -40,11 +42,14 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SettingsSuggest
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -116,7 +121,10 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     val liveStatus by viewModel.liveStatus.collectAsStateWithLifecycle()
     val permissionState by viewModel.permissionState.collectAsStateWithLifecycle()
     val privateDnsState by viewModel.privateDnsState.collectAsStateWithLifecycle()
+    val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
+    val systemTweaksState by viewModel.systemTweaksState.collectAsStateWithLifecycle()
     val isSyncingPrivateDns by viewModel.isSyncingPrivateDns.collectAsStateWithLifecycle()
+    val isShizukuBusy by viewModel.isShizukuBusy.collectAsStateWithLifecycle()
     val errorLogs by viewModel.errorLogs.collectAsStateWithLifecycle()
     val benchmarkResults by viewModel.benchmarkResults.collectAsStateWithLifecycle()
     val isBenchmarking by viewModel.isBenchmarking.collectAsStateWithLifecycle()
@@ -144,7 +152,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         effectivePdnsPerm &&
         (isPdnsModeOff || effectivePdnsMode == PrivateDnsManager.MODE_OPPORTUNISTIC || liveStatus.privateDnsWifiFallbackActive)
 
-    // Re-check permissions & Private DNS state whenever user returns from system settings
+    // Re-check permissions, Shizuku, System Tweaks & Private DNS state on return from system screens
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -449,7 +457,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         }
                     }
 
-                    // Live System Private DNS Status Box
                     if (effectivePdnsSupported) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Column(
@@ -487,7 +494,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         }
                     }
 
-                    // Downgrade / Unencrypted Fallback Security Warning inside Settings
                     if (isPdnsDowngraded) {
                         val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
                         Spacer(modifier = Modifier.height(10.dp))
@@ -528,7 +534,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         }
                     }
 
-                    // One-time ADB Grant Helper if WRITE_SECURE_SETTINGS not granted yet
+                    // One-time Grant Helper (Shizuku 1-Tap or ADB Copy)
                     if (effectivePdnsSupported && !effectivePdnsPerm) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Column(
@@ -549,6 +555,22 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            if (shizukuStatus.isReady) {
+                                Button(
+                                    onClick = { viewModel.autoGrantPermissionsViaShizuku() },
+                                    enabled = !isShizukuBusy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    if (isShizukuBusy) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.btn_shizuku_auto_grant))
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -592,7 +614,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
                     )
 
-                    // Anti-Flap Switch Cooldown Slider (60s - 600s)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -617,7 +638,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         steps = 17
                     )
 
-                    // Custom DoT Hostname Field
                     Text(
                         text = stringResource(R.string.pdns_custom_host_label),
                         style = MaterialTheme.typography.labelLarge,
@@ -680,7 +700,136 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 1C. Thermal, Battery, Protocol & AI Guardrails
+        // 1C. Extended System Controls via WRITE_SECURE_SETTINGS (Persistent 24/7 after reboot)
+        item {
+            val wssGranted = systemTweaksState.permissionGranted || permissionState.writeSecureSettingsGranted
+            val badgeColor = if (wssGranted) StatusActiveGreen else StatusWarningAmber
+            val onTxt = stringResource(R.string.wss_val_on)
+            val offTxt = stringResource(R.string.wss_val_off)
+            val unkTxt = stringResource(R.string.wss_val_unknown)
+            fun intToLabel(v: Int): String = when (v) {
+                1 -> onTxt
+                0 -> offTxt
+                else -> unkTxt
+            }
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SettingsSuggest,
+                                contentDescription = null,
+                                tint = badgeColor
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_wss_tweaks_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_wss_tweaks_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(badgeColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (wssGranted) R.string.wss_badge_active else R.string.wss_badge_locked
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeColor
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.wss_live_status_fmt,
+                                intToLabel(systemTweaksState.mobileDataAlwaysOn),
+                                intToLabel(systemTweaksState.wifiScanAlwaysEnabled),
+                                intToLabel(systemTweaksState.lowPowerMode)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_wss_mobile_always_title),
+                        subtitle = stringResource(R.string.switch_wss_mobile_always_sub),
+                        checked = settings.wssManageMobileDataAlwaysOn && wssGranted,
+                        onCheckedChange = { viewModel.setWssManageMobileDataAlwaysOn(it) }
+                    )
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_wss_wifi_scan_title),
+                        subtitle = stringResource(R.string.switch_wss_wifi_scan_sub),
+                        checked = settings.wssManageWifiScanAlways && wssGranted,
+                        onCheckedChange = { viewModel.setWssManageWifiScanAlways(it) }
+                    )
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_wss_thermal_saver_title),
+                        subtitle = stringResource(R.string.switch_wss_thermal_saver_sub),
+                        checked = settings.wssThermalBatterySaverEnabled && wssGranted,
+                        onCheckedChange = { viewModel.setWssThermalBatterySaverEnabled(it) }
+                    )
+
+                    if (wssGranted && (settings.hasSavedOrigMobileAlwaysOn ||
+                            settings.hasSavedOrigWifiScanAlways ||
+                            settings.appAppliedLowPower ||
+                            settings.wssManageMobileDataAlwaysOn ||
+                            settings.wssManageWifiScanAlways ||
+                            settings.wssThermalBatterySaverEnabled)
+                    ) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.restoreAllSystemTweaks() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.btn_wss_restore_all))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1D. Thermal, Battery, Protocol & AI Guardrails
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -717,7 +866,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
 
-                    // Ping Protocol
                     Text(
                         text = stringResource(R.string.label_ping_protocol),
                         style = MaterialTheme.typography.labelLarge,
@@ -742,7 +890,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Max Temperature Limit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -761,7 +908,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         steps = 15
                     )
 
-                    // Min Battery Limit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -780,7 +926,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         steps = 5
                     )
 
-                    // Peak Ping Interval
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -808,12 +953,249 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         }
 
         // ============================================================
-        // SECTION 2: SYSTEM & PERMISSIONS
+        // SECTION 2: SYSTEM & PERMISSIONS (Shizuku + Android Permissions)
         // ============================================================
         item {
             SettingsSectionHeader(title = stringResource(R.string.settings_sec_system))
         }
 
+        // 2A. Shizuku Integration Card (UID 2000 Shell Features & 1-Tap Auto-Grant)
+        item {
+            val shizukuColor = when {
+                shizukuStatus.isReady -> StatusActiveGreen
+                shizukuStatus.binderAlive -> StatusWarningAmber
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val shizukuBadgeText = when {
+                shizukuStatus.isReady -> stringResource(R.string.shizuku_badge_ready)
+                shizukuStatus.binderAlive && shizukuStatus.preV11 -> stringResource(R.string.shizuku_badge_outdated)
+                shizukuStatus.binderAlive -> stringResource(R.string.shizuku_badge_perm_needed)
+                else -> stringResource(R.string.shizuku_badge_offline)
+            }
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Terminal,
+                                contentDescription = null,
+                                tint = shizukuColor
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_shizuku_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_shizuku_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(shizukuColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = shizukuBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = shizukuColor
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (shizukuStatus.isReady) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(StatusActiveGreen.copy(alpha = 0.12f))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.shizuku_status_ready_fmt,
+                                    shizukuStatus.version,
+                                    shizukuStatus.uid,
+                                    stringResource(
+                                        if (shizukuStatus.serviceBound) R.string.shizuku_svc_bound
+                                        else R.string.shizuku_svc_standby
+                                    )
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { viewModel.autoGrantPermissionsViaShizuku() },
+                                    enabled = !isShizukuBusy,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    if (isShizukuBusy) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.btn_shizuku_auto_grant),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.refreshPermissions() },
+                                    enabled = !isShizukuBusy,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.btn_check), modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (shizukuStatus.binderAlive && !shizukuStatus.preV11) {
+                                        R.string.shizuku_perm_guide
+                                    } else {
+                                        R.string.shizuku_offline_guide
+                                    }
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (shizukuStatus.binderAlive && !shizukuStatus.preV11) {
+                                    Button(
+                                        onClick = { viewModel.requestShizukuPermission() },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(stringResource(R.string.btn_shizuku_request_perm))
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.refreshPermissions() },
+                                    modifier = if (!shizukuStatus.binderAlive || shizukuStatus.preV11) Modifier.fillMaxWidth() else Modifier,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(stringResource(R.string.btn_check))
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_shizuku_radio_title),
+                        subtitle = stringResource(R.string.switch_shizuku_radio_sub),
+                        checked = settings.shizukuZombieRecoveryEnabled && shizukuStatus.isReady,
+                        onCheckedChange = { viewModel.setShizukuZombieRecoveryEnabled(it) }
+                    )
+
+                    if (settings.shizukuZombieRecoveryEnabled && shizukuStatus.isReady) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.slider_shizuku_recovery_cooldown),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = stringResource(R.string.unit_seconds_fmt, settings.shizukuRecoveryCooldownSec),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = settings.shizukuRecoveryCooldownSec.coerceIn(120, 600).toFloat(),
+                            onValueChange = {
+                                val stepped = ((it / 60f).roundToInt() * 60).coerceIn(120, 600)
+                                viewModel.setShizukuRecoveryCooldownSec(stepped)
+                            },
+                            valueRange = 120f..600f,
+                            steps = 7
+                        )
+                    }
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_shizuku_silent_update_title),
+                        subtitle = stringResource(R.string.switch_shizuku_silent_update_sub),
+                        checked = settings.shizukuSilentInstallEnabled && shizukuStatus.isReady,
+                        onCheckedChange = { viewModel.setShizukuSilentInstallEnabled(it) }
+                    )
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_shizuku_telemetry_title),
+                        subtitle = stringResource(R.string.switch_shizuku_telemetry_sub),
+                        checked = settings.shizukuSignalTelemetryEnabled && shizukuStatus.isReady,
+                        onCheckedChange = { viewModel.setShizukuSignalTelemetryEnabled(it) }
+                    )
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.switch_shizuku_datasaver_title),
+                        subtitle = stringResource(R.string.switch_shizuku_datasaver_sub),
+                        checked = settings.shizukuDataSaverOnSleepEnabled && shizukuStatus.isReady,
+                        onCheckedChange = { viewModel.setShizukuDataSaverOnSleepEnabled(it) }
+                    )
+
+                    if (shizukuStatus.isReady) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.testRadioRecoveryNow() },
+                            enabled = !isShizukuBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.btn_shizuku_test_radio))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2B. Background & System Permissions Card
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -933,13 +1315,17 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         ),
                         granted = permissionState.writeSecureSettingsGranted,
                         actionLabel = stringResource(
-                            if (permissionState.writeSecureSettingsGranted) R.string.btn_check else R.string.btn_copy_adb_short
+                            when {
+                                permissionState.writeSecureSettingsGranted -> R.string.btn_check
+                                shizukuStatus.isReady -> R.string.btn_shizuku_grant_short
+                                else -> R.string.btn_copy_adb_short
+                            }
                         ),
                         onAction = {
-                            if (permissionState.writeSecureSettingsGranted) {
-                                viewModel.refreshPermissions()
-                            } else {
-                                viewModel.copyPrivateDnsAdbCommand()
+                            when {
+                                permissionState.writeSecureSettingsGranted -> viewModel.refreshPermissions()
+                                shizukuStatus.isReady -> viewModel.autoGrantPermissionsViaShizuku()
+                                else -> viewModel.copyPrivateDnsAdbCommand()
                             }
                         }
                     )
@@ -973,7 +1359,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    // Display Theme
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Palette,
@@ -1022,7 +1407,6 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
                     )
 
-                    // App Language
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Language,
@@ -1084,7 +1468,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             SettingsSectionHeader(title = stringResource(R.string.settings_sec_maintenance))
         }
 
-        // 4A. Manual App Updates (GitHub + PackageInstaller.Session)
+        // 4A. Manual App Updates (GitHub + Shizuku Silent / PackageInstaller.Session)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),

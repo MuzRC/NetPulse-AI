@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.R
+import com.muzrc.netpulseai.service.PulseForegroundService
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.util.LocaleManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,6 +59,9 @@ object DiagnosticJsonHelper {
             ((now - settings.firstLaunchTimestamp) / 3_600_000.0).coerceAtLeast(0.0)
         } else 0.0
 
+        val live = PulseForegroundService.liveStatus.value
+        val shizuku = ShizukuBridge.status.value
+
         val root = JSONObject()
 
         // 1. Metadata
@@ -85,6 +90,37 @@ object DiagnosticJsonHelper {
             put("normalIntervalSec", settings.normalIntervalSec)
             put("wifiRelaxedIntervalSec", settings.wifiRelaxedIntervalSec)
             put("preWakeMinutes", settings.preWakeMinutes)
+            put("autoPrivateDnsEnabled", settings.autoPrivateDnsEnabled)
+            put("wifiDotFallbackEnabled", settings.wifiDotFallbackEnabled)
+            put("customDotHostname", settings.customDotHostname)
+            put("privateDnsCooldownSec", settings.privateDnsCooldownSec)
+            put("shizukuZombieRecoveryEnabled", settings.shizukuZombieRecoveryEnabled)
+            put("shizukuRecoveryCooldownSec", settings.shizukuRecoveryCooldownSec)
+            put("shizukuSilentInstallEnabled", settings.shizukuSilentInstallEnabled)
+            put("shizukuSignalTelemetryEnabled", settings.shizukuSignalTelemetryEnabled)
+            put("shizukuDataSaverOnSleepEnabled", settings.shizukuDataSaverOnSleepEnabled)
+            put("wssManageMobileDataAlwaysOn", settings.wssManageMobileDataAlwaysOn)
+            put("wssManageWifiScanAlways", settings.wssManageWifiScanAlways)
+            put("wssThermalBatterySaverEnabled", settings.wssThermalBatterySaverEnabled)
+        })
+
+        // 2B. Shizuku, Private DNS & System Controls Status
+        root.put("systemCapabilities", JSONObject().apply {
+            put("shizukuBinderAlive", shizuku.binderAlive)
+            put("shizukuPermissionGranted", shizuku.permissionGranted)
+            put("shizukuServiceBound", shizuku.serviceBound)
+            put("shizukuVersion", shizuku.version)
+            put("writeSecureSettingsGranted", live.privateDnsPermGranted)
+            put("privateDnsMode", live.privateDnsMode)
+            put("privateDnsHost", live.privateDnsHost)
+            put("privateDnsWifiFallbackActive", live.privateDnsWifiFallbackActive)
+            put("privateDnsLastEvent", live.privateDnsEvent.name)
+            put("sessionRadioRecoveries", live.sessionRadioRecoveries)
+            put("networkTechLabel", live.networkTechLabel)
+            put("signalDbm", if (live.signalDbm != Int.MIN_VALUE) live.signalDbm else JSONObject.NULL)
+            put("wifiLinkSpeedMbps", if (live.wifiLinkSpeedMbps > 0) live.wifiLinkSpeedMbps else JSONObject.NULL)
+            put("systemPowerTweakActive", live.systemPowerTweakActive)
+            put("dataSaverAppliedByApp", live.dataSaverAppliedByApp)
         })
 
         // 3. Last 24h Ping Statistics
@@ -240,7 +276,6 @@ object DiagnosticJsonHelper {
         val exportDir = File(context.cacheDir, "exports").apply {
             if (!exists()) mkdirs()
         }
-        // Clean old export files to avoid cache bloat
         exportDir.listFiles()?.forEach { old ->
             if (old.isFile && old.name.startsWith("netpulse-ai-report-")) {
                 old.delete()

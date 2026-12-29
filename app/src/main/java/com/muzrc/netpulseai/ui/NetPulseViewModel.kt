@@ -23,6 +23,7 @@ import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.ai.AdaptiveAiEngine
 import com.muzrc.netpulseai.ai.LearningMilestone
 import com.muzrc.netpulseai.ai.LearningReportOutput
+import com.muzrc.netpulseai.ai.NetworkKind
 import com.muzrc.netpulseai.data.AppThemeMode
 import com.muzrc.netpulseai.data.DailyLearningSnapshotEntity
 import com.muzrc.netpulseai.data.DailyTrafficEntity
@@ -40,12 +41,15 @@ import com.muzrc.netpulseai.network.LightweightPinger
 import com.muzrc.netpulseai.network.PrivateDnsEvent
 import com.muzrc.netpulseai.network.PrivateDnsManager
 import com.muzrc.netpulseai.network.PrivateDnsSnapshot
+import com.muzrc.netpulseai.network.SystemTweaksSnapshot
 import com.muzrc.netpulseai.network.UpdateCheckResult
 import com.muzrc.netpulseai.network.UpdateInfo
 import com.muzrc.netpulseai.service.PulseForegroundService
 import com.muzrc.netpulseai.service.PulseLiveStatus
 import com.muzrc.netpulseai.service.UpdateDownloadService
 import com.muzrc.netpulseai.service.UpdateDownloadState
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
+import com.muzrc.netpulseai.shizuku.ShizukuStatus
 import com.muzrc.netpulseai.util.AppLanguage
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +96,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     private val dao = app.database.appDao()
     private val prefsRepo = app.preferencesRepository
     private val updateManager = app.updateManager
+    private val systemSettingsManager = app.systemSettingsManager
     private val aiEngine = AdaptiveAiEngine(app)
     private val pinger = LightweightPinger(app)
     private val privateDnsManager = PrivateDnsManager(app)
@@ -102,6 +107,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     val liveStatus: StateFlow<PulseLiveStatus> = PulseForegroundService.liveStatus
     val downloadState: StateFlow<UpdateDownloadState> = UpdateDownloadService.downloadState
     val errorLogs: StateFlow<List<ErrorLogEntry>> = ErrorLogManager.logsFlow
+    val shizukuStatus: StateFlow<ShizukuStatus> = ShizukuBridge.status
 
     val recentLogs: StateFlow<List<PingLogEntity>> = dao.observeRecentLogs(60)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -121,8 +127,14 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     private val _privateDnsState = MutableStateFlow(privateDnsManager.readCurrentState())
     val privateDnsState: StateFlow<PrivateDnsSnapshot> = _privateDnsState.asStateFlow()
 
+    private val _systemTweaksState = MutableStateFlow(systemSettingsManager.readSnapshot())
+    val systemTweaksState: StateFlow<SystemTweaksSnapshot> = _systemTweaksState.asStateFlow()
+
     private val _isSyncingPrivateDns = MutableStateFlow(false)
     val isSyncingPrivateDns: StateFlow<Boolean> = _isSyncingPrivateDns.asStateFlow()
+
+    private val _isShizukuBusy = MutableStateFlow(false)
+    val isShizukuBusy: StateFlow<Boolean> = _isShizukuBusy.asStateFlow()
 
     private val _selectedMilestone = MutableStateFlow(LearningMilestone.HOURS_24)
     val selectedMilestone: StateFlow<LearningMilestone> = _selectedMilestone.asStateFlow()
@@ -183,6 +195,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     init {
         LocaleManager.init(app)
         ErrorLogManager.init(app)
+        ShizukuBridge.init(app)
         if (!liveStatus.value.isRunning) {
             PulseForegroundService.refreshLocale(app)
         }
@@ -217,8 +230,10 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     // --- System Permission Checks & Shortcuts ---
 
     fun refreshPermissions() {
+        ShizukuBridge.refreshStatus()
         _permissionState.value = readPermissionHealthState()
         _privateDnsState.value = privateDnsManager.readCurrentState()
+        _systemTweaksState.value = systemSettingsManager.readSnapshot()
     }
 
     private fun readPermissionHealthState(): PermissionHealthState {
@@ -258,6 +273,231 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${app.packageName}")
         )
+    }
+
+    // --- Shizuku Integration & 1-Tap Auto-Grant (UID 2000) ---
+
+    fun requestShizukuPermission() {
+        val st = ShizukuBridge.refreshStatus()
+        when {
+            !st.binderAlive -> emitMessage(locString(R.string.msg_shizuku_not_running))
+            st.preV11 -> emitMessage(locString(R.string.msg_shizuku_outdated))
+            st.permissionGranted -> {
+                ShizukuBridge.requestPermission()
+                emitMessage(locString(R.string.msg_shizuku_already_granted))
+            }
+            else -> {
+                val ok = ShizukuBridge.requestPermission()
+                if (ok) {
+                    emitMessage(locString(R.string.msg_shizuku_perm_requested))
+                } else {
+                    emitMessage(locString(R.string.msg_shizuku_not_running))
+                }
+            }
+        }
+    }
+
+    fun autoGrantPermissionsViaShizuku() {
+        if (_isShizukuBusy.value) return
+        val st = ShizukuBridge.refreshStatus()
+        if (!st.binderAlive) {
+            emitMessage(locString(R.string.msg_shizuku_not_running))
+            return
+        }
+        if (st.preV11) {
+            emitMessage(locString(R.string.msg_shizuku_outdated))
+            return
+        }
+        if (!st.permissionGranted) {
+            ShizukuBridge.requestPermission()
+            emitMessage(locString(R.string.msg_shizuku_perm_requested))
+            return
+        }
+
+        viewModelScope.launch {
+            _isShizukuBusy.value = true
+            try {
+                val report = ShizukuBridge.grantAllRecommendedPermissions(app)
+                refreshPermissions()
+                if (liveStatus.value.isRunning) {
+                    PulseForegroundService.triggerImmediateCycle(app)
+                }
+                when {
+                    report.allSucceeded -> emitMessage(locString(R.string.msg_shizuku_grant_all_ok))
+                    report.writeSecureSettingsGranted || report.batteryWhitelistGranted -> {
+                        val onLabel = locString(R.string.wss_val_on)
+                        val offLabel = locString(R.string.wss_val_off)
+                        emitMessage(
+                            locString(
+                                R.string.msg_shizuku_grant_partial,
+                                if (report.writeSecureSettingsGranted) onLabel else offLabel,
+                                if (report.batteryWhitelistGranted) onLabel else offLabel
+                            )
+                        )
+                    }
+                    else -> emitMessage(locString(R.string.msg_shizuku_grant_failed))
+                }
+            } finally {
+                _isShizukuBusy.value = false
+            }
+        }
+    }
+
+    fun setShizukuZombieRecoveryEnabled(enabled: Boolean) {
+        if (enabled && !ShizukuBridge.isReady()) {
+            emitMessage(locString(R.string.msg_shizuku_required_feature))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setShizukuZombieRecoveryEnabled(enabled)
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun setShizukuRecoveryCooldownSec(seconds: Int) {
+        viewModelScope.launch {
+            prefsRepo.setShizukuRecoveryCooldownSec(seconds)
+        }
+    }
+
+    fun setShizukuSilentInstallEnabled(enabled: Boolean) {
+        if (enabled && !ShizukuBridge.isReady()) {
+            emitMessage(locString(R.string.msg_shizuku_required_feature))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setShizukuSilentInstallEnabled(enabled)
+        }
+    }
+
+    fun setShizukuSignalTelemetryEnabled(enabled: Boolean) {
+        if (enabled && !ShizukuBridge.isReady()) {
+            emitMessage(locString(R.string.msg_shizuku_required_feature))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setShizukuSignalTelemetryEnabled(enabled)
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun setShizukuDataSaverOnSleepEnabled(enabled: Boolean) {
+        if (enabled && !ShizukuBridge.isReady()) {
+            emitMessage(locString(R.string.msg_shizuku_required_feature))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setShizukuDataSaverOnSleepEnabled(enabled)
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun testRadioRecoveryNow() {
+        if (_isShizukuBusy.value) return
+        if (!ShizukuBridge.isReady()) {
+            emitMessage(locString(R.string.msg_shizuku_required_feature))
+            return
+        }
+        viewModelScope.launch {
+            _isShizukuBusy.value = true
+            try {
+                val activeKind = liveStatus.value.networkKind
+                val res = when (activeKind) {
+                    NetworkKind.WIFI -> ShizukuBridge.recoverWifi()
+                    NetworkKind.MOBILE -> ShizukuBridge.recoverMobileData()
+                    else -> {
+                        emitMessage(locString(R.string.msg_shizuku_radio_no_net))
+                        return@launch
+                    }
+                }
+                if (res.isSuccess) {
+                    emitMessage(locString(R.string.msg_shizuku_radio_reset_ok))
+                    PulseForegroundService.triggerImmediateCycle(app)
+                } else {
+                    emitMessage(
+                        locString(
+                            R.string.msg_shizuku_radio_reset_fail,
+                            res.output.ifBlank { "Exit ${res.exitCode}" }
+                        )
+                    )
+                }
+            } finally {
+                _isShizukuBusy.value = false
+            }
+        }
+    }
+
+    // --- Extended WRITE_SECURE_SETTINGS Controls (Persistent Across Reboots) ---
+
+    fun setWssManageMobileDataAlwaysOn(enabled: Boolean) {
+        if (enabled && !systemSettingsManager.hasPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_wss_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setWssManageMobileDataAlwaysOn(enabled)
+            if (!enabled && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.setMobileDataAlwaysOnManaged(true, prefsRepo)
+            }
+            _systemTweaksState.value = systemSettingsManager.readSnapshot()
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun setWssManageWifiScanAlways(enabled: Boolean) {
+        if (enabled && !systemSettingsManager.hasPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_wss_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setWssManageWifiScanAlways(enabled)
+            if (!enabled && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.setWifiScanAlwaysManaged(true, prefsRepo)
+            }
+            _systemTweaksState.value = systemSettingsManager.readSnapshot()
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun setWssThermalBatterySaverEnabled(enabled: Boolean) {
+        if (enabled && !systemSettingsManager.hasPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_wss_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setWssThermalBatterySaverEnabled(enabled)
+            if (!enabled && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.applyThermalOrBatteryLowPower(
+                    shouldEnable = false,
+                    isCharging = false,
+                    prefsRepo = prefsRepo
+                )
+            }
+            _systemTweaksState.value = systemSettingsManager.readSnapshot()
+            PulseForegroundService.triggerImmediateCycle(app)
+        }
+    }
+
+    fun restoreAllSystemTweaks() {
+        if (!systemSettingsManager.hasPermission()) {
+            refreshPermissions()
+            emitMessage(locString(R.string.msg_wss_perm_required))
+            return
+        }
+        viewModelScope.launch {
+            prefsRepo.setWssManageMobileDataAlwaysOn(false)
+            prefsRepo.setWssManageWifiScanAlways(false)
+            prefsRepo.setWssThermalBatterySaverEnabled(false)
+            val ok = systemSettingsManager.restoreAllManagedSettings(prefsRepo)
+            _systemTweaksState.value = systemSettingsManager.readSnapshot()
+            PulseForegroundService.triggerImmediateCycle(app)
+            emitMessage(
+                locString(if (ok) R.string.msg_wss_restored_ok else R.string.msg_wss_restored_fail)
+            )
+        }
     }
 
     // --- Optional System Private DNS Control (WRITE_SECURE_SETTINGS) ---
@@ -417,7 +657,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             return
         }
         viewModelScope.launch {
-            // Turn off auto-switch first so background engine does not overwrite restored DNS
             prefsRepo.setAutoPrivateDnsEnabled(false)
             val res = privateDnsManager.restoreOriginalDns(prefsRepo)
             _privateDnsState.value = privateDnsManager.readCurrentState()
@@ -740,7 +979,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    // --- Manual App Update & APK Installer ---
+    // --- Manual App Update & APK Installer (Shizuku Silent + PackageInstaller.Session Fallback) ---
 
     fun checkForAppUpdate() {
         viewModelScope.launch {
@@ -805,18 +1044,26 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
             UpdateDownloadService.resetState()
             return
         }
-        if (!updateManager.canRequestPackageInstalls()) {
+
+        val resolvedVersion = versionName.ifBlank { BuildConfig.VERSION_NAME }
+        val resolvedSize = if (verifiedSizeBytes > 0L) verifiedSizeBytes else apkFile.length()
+        val useShizukuSilent = settings.value.shizukuSilentInstallEnabled && ShizukuBridge.isReady()
+
+        if (!useShizukuSilent && !updateManager.canRequestPackageInstalls()) {
             emitMessage(locString(R.string.msg_allow_unknown_sources))
             runCatching { app.startActivity(updateManager.createUnknownSourcesSettingsIntent()) }
             return
         }
 
-        val resolvedVersion = versionName.ifBlank { BuildConfig.VERSION_NAME }
-        val resolvedSize = if (verifiedSizeBytes > 0L) verifiedSizeBytes else apkFile.length()
-
         viewModelScope.launch {
             UpdateDownloadService.markInstalling(apkFile, resolvedVersion, resolvedSize)
-            emitMessage(locString(R.string.msg_install_preparing))
+            emitMessage(
+                if (useShizukuSilent) {
+                    locString(R.string.msg_shizuku_silent_installing, resolvedVersion)
+                } else {
+                    locString(R.string.msg_install_preparing)
+                }
+            )
 
             // Pause engine cleanly (preserving isServiceEnabled) so OS doesn't hang killing the live service
             val wasRunning = liveStatus.value.isRunning
@@ -825,9 +1072,26 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                 delay(350L)
             }
 
+            if (useShizukuSilent) {
+                val silentResult = updateManager.installApkViaShizuku(apkFile)
+                if (silentResult.isSuccess) {
+                    UpdateDownloadService.clearAfterSuccess()
+                    return@launch
+                }
+                // Fall back to standard PackageInstaller.Session if silent install fails
+                if (!updateManager.canRequestPackageInstalls()) {
+                    UpdateDownloadService.restoreReadyToInstall(apkFile, resolvedVersion, resolvedSize)
+                    emitMessage(locString(R.string.msg_allow_unknown_sources))
+                    runCatching { app.startActivity(updateManager.createUnknownSourcesSettingsIntent()) }
+                    if (wasRunning) {
+                        runCatching { PulseForegroundService.start(app) }
+                    }
+                    return@launch
+                }
+            }
+
             val sessionResult = updateManager.installApkViaSession(apkFile, resolvedVersion)
             if (sessionResult.isFailure) {
-                // Fallback to legacy ACTION_VIEW only if PackageInstaller.Session fails on a specific ROM
                 val fallbackOk = updateManager.launchApkInstaller(apkFile)
                 UpdateDownloadService.restoreReadyToInstall(apkFile, resolvedVersion, resolvedSize)
                 if (!fallbackOk) {

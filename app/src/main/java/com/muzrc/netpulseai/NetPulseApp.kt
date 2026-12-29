@@ -10,6 +10,8 @@ import com.muzrc.netpulseai.data.AppDatabase
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UserPreferencesRepository
 import com.muzrc.netpulseai.network.AppUpdateManager
+import com.muzrc.netpulseai.network.SystemSettingsManager
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ class NetPulseApp : Application() {
     val database: AppDatabase by lazy { AppDatabase.getInstance(this) }
     val preferencesRepository: UserPreferencesRepository by lazy { UserPreferencesRepository(this) }
     val updateManager: AppUpdateManager by lazy { AppUpdateManager(this) }
+    val systemSettingsManager: SystemSettingsManager by lazy { SystemSettingsManager(this) }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(LocaleManager.wrapContext(base))
@@ -32,6 +35,7 @@ class NetPulseApp : Application() {
         super.onCreate()
         LocaleManager.init(this)
         ErrorLogManager.installCrashHandler(this)
+        ShizukuBridge.init(this)
         createNotificationChannels()
         DailyTrainerWorker.schedule(this)
         appScope.launch {

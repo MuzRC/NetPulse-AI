@@ -12,6 +12,11 @@
 -keep class com.muzrc.netpulseai.data.** { *; }
 -keep class com.muzrc.netpulseai.ai.** { *; }
 
+# Kekalkan Shizuku API, Provider & AIDL UserService
+-keep class com.muzrc.netpulseai.shizuku.** { *; }
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**
+
 # Coroutines & Kotlin Metadata
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}

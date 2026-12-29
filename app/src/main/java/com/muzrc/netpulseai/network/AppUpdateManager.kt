@@ -13,6 +13,7 @@ import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.service.InstallResultReceiver
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,8 +50,8 @@ sealed class UpdateCheckResult {
  * - Cleans old cached APK files before starting a fresh download
  * - Forces 'Accept-Encoding: identity' across GitHub Releases redirects
  * - Verifies exact byte size AND SHA-256 hash before permitting installation
- * - Installs via Android PackageInstaller.Session API (streams APK into system staging
- *   so Android no longer relies on this app's FileProvider when replacing the live process)
+ * - Supports optional silent installation via Shizuku UID 2000 stream (ParcelFileDescriptor)
+ *   with automatic fallback to Android PackageInstaller.Session API (no install freeze)
  */
 class AppUpdateManager(private val context: Context) {
 
@@ -135,7 +136,6 @@ class AppUpdateManager(private val context: Context) {
             if (!exists()) mkdirs()
         }
 
-        // 1. Clean all stale files first to prevent overlap or double sizing
         updatesDir.listFiles()?.forEach { old ->
             if (old.isFile) old.delete()
         }
@@ -260,9 +260,24 @@ class AppUpdateManager(private val context: Context) {
     }
 
     /**
+     * Silent installation via Shizuku shell UID 2000 (streams APK over ParcelFileDescriptor).
+     * Returns failure cleanly if Shizuku is not active so caller can fall back to PackageInstaller.Session.
+     */
+    suspend fun installApkViaShizuku(apkFile: File): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!ShizukuBridge.isReady()) {
+            return@withContext Result.failure(IllegalStateException("Shizuku not ready"))
+        }
+        val res = ShizukuBridge.installApkSilently(apkFile)
+        if (res.isSuccess) {
+            runCatching { apkFile.delete() }
+            Result.success(Unit)
+        } else {
+            Result.failure(IllegalStateException(res.output.ifBlank { "Shizuku pm install failed (${res.exitCode})" }))
+        }
+    }
+
+    /**
      * Stages and commits APK via Android's official PackageInstaller.Session API.
-     * Prevents the "Installing..." hang caused by FileProvider streams getting severed
-     * while the OS terminates the running app process during self-upgrade.
      */
     suspend fun installApkViaSession(apkFile: File, versionName: String): Result<Unit> = withContext(Dispatchers.IO) {
         val locCtx = loc()
@@ -271,7 +286,6 @@ class AppUpdateManager(private val context: Context) {
         var sessionId = -1
 
         try {
-            // Abandon any leftover stale sessions owned by this app
             abandonStaleSessions(packageInstaller)
 
             val apkSize = apkFile.length()
@@ -304,8 +318,6 @@ class AppUpdateManager(private val context: Context) {
                 putExtra(InstallResultReceiver.EXTRA_APK_SIZE, apkSize)
             }
 
-            // Explicit intent + FLAG_MUTABLE (API 31+) is required so system PackageInstaller
-            // can attach EXTRA_STATUS and EXTRA_INTENT to the callback broadcast.
             val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             } else {

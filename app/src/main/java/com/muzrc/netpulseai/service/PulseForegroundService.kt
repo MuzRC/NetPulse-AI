@@ -39,6 +39,9 @@ import com.muzrc.netpulseai.network.LightweightPinger
 import com.muzrc.netpulseai.network.PrivateDnsEvent
 import com.muzrc.netpulseai.network.PrivateDnsManager
 import com.muzrc.netpulseai.network.PrivateDnsSnapshot
+import com.muzrc.netpulseai.network.SystemSettingsManager
+import com.muzrc.netpulseai.shizuku.ShizukuBridge
+import com.muzrc.netpulseai.shizuku.SignalTelemetry
 import com.muzrc.netpulseai.util.LocaleManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +88,17 @@ data class PulseLiveStatus(
     val privateDnsHost: String = "",
     val privateDnsWifiFallbackActive: Boolean = false,
     val privateDnsEvent: PrivateDnsEvent = PrivateDnsEvent.IDLE,
-    val lastPrivateDnsSwitchMillis: Long = 0L
+    val lastPrivateDnsSwitchMillis: Long = 0L,
+    // Shizuku & Extended WRITE_SECURE_SETTINGS live telemetry (Fasa 3A)
+    val shizukuAvailable: Boolean = false,
+    val shizukuPermGranted: Boolean = false,
+    val shizukuServiceBound: Boolean = false,
+    val signalDbm: Int = Int.MIN_VALUE,
+    val networkTechLabel: String = "",
+    val wifiLinkSpeedMbps: Int = -1,
+    val sessionRadioRecoveries: Int = 0,
+    val systemPowerTweakActive: Boolean = false,
+    val dataSaverAppliedByApp: Boolean = false
 )
 
 class PulseForegroundService : Service() {
@@ -96,6 +109,7 @@ class PulseForegroundService : Service() {
     private lateinit var aiEngine: AdaptiveAiEngine
     private lateinit var pinger: LightweightPinger
     private lateinit var privateDnsManager: PrivateDnsManager
+    private lateinit var systemSettingsManager: SystemSettingsManager
     private lateinit var sensorMonitor: SensorMonitor
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var db: AppDatabase
@@ -110,6 +124,7 @@ class PulseForegroundService : Service() {
     private var sessionPingCount = 0
     private var sessionAppBytes = 0L
     private var sessionZombieRecoveries = 0
+    private var sessionRadioRecoveries = 0
 
     // State & accuracy trackers (thermal hysteresis, true incident counting, cycle-normalized learning)
     private var previousEngineState: EngineState = EngineState.STOPPED
@@ -131,6 +146,15 @@ class PulseForegroundService : Service() {
     private var isWifiDotFallbackActive: Boolean = false
     private var hostBeforeWifiFallback: String = ""
     private var lastPrivateDnsEvent: PrivateDnsEvent = PrivateDnsEvent.IDLE
+
+    // Shizuku & Extended WRITE_SECURE_SETTINGS runtime trackers
+    private var lastRadioRecoveryMillis: Long = 0L
+    private var lastTelemetryFetchMillis: Long = 0L
+    private var cachedTelemetry: SignalTelemetry? = null
+    private var lastTelemetryNetworkKind: NetworkKind = NetworkKind.NONE
+    private var appAppliedDataSaver: Boolean = false
+    private var origDataSaverState: Boolean? = null
+    private var systemPowerTweakActive: Boolean = false
 
     // Snapshot time buffer (saves I/O by batching daily snapshot flushes)
     private var pendingActiveSec = 0
@@ -163,9 +187,11 @@ class PulseForegroundService : Service() {
         super.onCreate()
         LocaleManager.init(this)
         ErrorLogManager.init(this)
+        ShizukuBridge.init(applicationContext)
         val app = application as NetPulseApp
         db = app.database
         prefsRepo = app.preferencesRepository
+        systemSettingsManager = app.systemSettingsManager
         aiEngine = AdaptiveAiEngine(applicationContext)
         pinger = LightweightPinger(applicationContext)
         privateDnsManager = PrivateDnsManager(applicationContext)
@@ -181,12 +207,12 @@ class PulseForegroundService : Service() {
             ACTION_STOP -> {
                 serviceScope.launch {
                     prefsRepo.setServiceEnabled(false)
+                    restoreTransientPowerTweaksOnStop()
                 }
                 stopEngineAndSelf()
                 return START_NOT_STICKY
             }
             ACTION_PAUSE_FOR_UPDATE -> {
-                // Stop foreground engine cleanly for APK upgrade without flipping isServiceEnabled
                 stopEngineAndSelf()
                 return START_NOT_STICKY
             }
@@ -223,6 +249,8 @@ class PulseForegroundService : Service() {
             isWifiDotFallbackActive = false
             hostBeforeWifiFallback = ""
             forcePrivateDnsSync = true
+            cachedTelemetry = null
+            lastTelemetryFetchMillis = 0L
             serviceScope.launch {
                 prefsRepo.ensureFirstLaunchRecorded()
                 prefsRepo.setServiceEnabled(true)
@@ -238,15 +266,34 @@ class PulseForegroundService : Service() {
         loopJob?.cancel()
         val locCtx = loc()
         val flushDate = currentTrackedDateKey
-        if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0 || pendingMaxTempC > 0f)) {
-            val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
-            val sleepMin = (pendingSleepSec / 60).coerceAtLeast(if (pendingSleepSec >= 30) 1 else 0)
-            val thermalInc = pendingThermalPauses
-            val zombieInc = pendingZombieCount
-            val maxTemp = pendingMaxTempC
-            val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
-            val flushErrFallback = locCtx.getString(R.string.err_flush_snapshot_destroy)
-            CoroutineScope(Dispatchers.IO).launch {
+        val shouldRestoreDataSaver = appAppliedDataSaver
+        val savedOrigDataSaver = origDataSaverState
+        appAppliedDataSaver = false
+        origDataSaverState = null
+        systemPowerTweakActive = false
+
+        CoroutineScope(Dispatchers.IO).launch {
+            if (shouldRestoreDataSaver && ShizukuBridge.isReady()) {
+                runCatching { ShizukuBridge.setRestrictBackground(savedOrigDataSaver ?: false) }
+            }
+            runCatching {
+                val cfg = prefsRepo.getCurrentSettings()
+                if (cfg.appAppliedLowPower) {
+                    systemSettingsManager.applyThermalOrBatteryLowPower(
+                        shouldEnable = false,
+                        isCharging = false,
+                        prefsRepo = prefsRepo
+                    )
+                }
+            }
+            if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0 || pendingMaxTempC > 0f)) {
+                val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
+                val sleepMin = (pendingSleepSec / 60).coerceAtLeast(if (pendingSleepSec >= 30) 1 else 0)
+                val thermalInc = pendingThermalPauses
+                val zombieInc = pendingZombieCount
+                val maxTemp = pendingMaxTempC
+                val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
+                val flushErrFallback = locCtx.getString(R.string.err_flush_snapshot_destroy)
                 runCatching {
                     flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval, maxTemp)
                 }.onFailure { err ->
@@ -259,8 +306,10 @@ class PulseForegroundService : Service() {
                 }
             }
         }
+
         previousEngineState = EngineState.STOPPED
         val pdnsSnap = runCatching { privateDnsManager.readCurrentState() }.getOrNull()
+        val shizukuSnap = ShizukuBridge.refreshStatus()
         _liveStatus.value = _liveStatus.value.copy(
             isRunning = false,
             engineState = EngineState.STOPPED,
@@ -268,13 +317,39 @@ class PulseForegroundService : Service() {
             privateDnsSupported = pdnsSnap?.isSupported ?: _liveStatus.value.privateDnsSupported,
             privateDnsPermGranted = pdnsSnap?.permissionGranted ?: _liveStatus.value.privateDnsPermGranted,
             privateDnsMode = pdnsSnap?.mode ?: _liveStatus.value.privateDnsMode,
-            privateDnsHost = pdnsSnap?.specifier ?: _liveStatus.value.privateDnsHost
+            privateDnsHost = pdnsSnap?.specifier ?: _liveStatus.value.privateDnsHost,
+            shizukuAvailable = shizukuSnap.binderAlive,
+            shizukuPermGranted = shizukuSnap.permissionGranted,
+            shizukuServiceBound = shizukuSnap.serviceBound,
+            systemPowerTweakActive = false,
+            dataSaverAppliedByApp = false
         )
         serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private suspend fun restoreTransientPowerTweaksOnStop() {
+        runCatching {
+            val cfg = prefsRepo.getCurrentSettings()
+            if (cfg.wssManageMobileDataAlwaysOn && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.setMobileDataAlwaysOnManaged(true, prefsRepo)
+            }
+            if (cfg.wssManageWifiScanAlways && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.setWifiScanAlwaysManaged(true, prefsRepo)
+            }
+            if (cfg.appAppliedLowPower && systemSettingsManager.hasPermission()) {
+                systemSettingsManager.applyThermalOrBatteryLowPower(false, false, prefsRepo)
+            }
+        }
+        if (appAppliedDataSaver && ShizukuBridge.isReady()) {
+            runCatching { ShizukuBridge.setRestrictBackground(origDataSaverState ?: false) }
+            appAppliedDataSaver = false
+            origDataSaverState = null
+        }
+        systemPowerTweakActive = false
+    }
 
     private fun startMainEngineLoop() {
         loopJob = serviceScope.launch {
@@ -285,19 +360,38 @@ class PulseForegroundService : Service() {
                     val cycleStartMillis = System.currentTimeMillis()
                     val locCtx = loc()
                     val settings = prefsRepo.getCurrentSettings()
-                    val sensor = sensorMonitor.captureSnapshot()
+                    val shizukuStatus = ShizukuBridge.refreshStatus()
+
+                    // First capture quick base snapshot to detect current network type before optional telemetry
+                    val prelimSensor = sensorMonitor.captureSnapshot(shizukuTelemetry = null)
+                    val telemetry = fetchThrottledSignalTelemetry(
+                        settings = settings,
+                        networkKind = prelimSensor.networkKind,
+                        isScreenOn = prelimSensor.isScreenOn,
+                        shizukuReady = shizukuStatus.isReady,
+                        nowMillis = cycleStartMillis
+                    )
+                    val sensor = if (telemetry != null) {
+                        prelimSensor.copy(
+                            signalLevel = if (telemetry.signalLevel in 0..4) telemetry.signalLevel else prelimSensor.signalLevel,
+                            signalDbm = if (telemetry.signalDbm != Int.MIN_VALUE) telemetry.signalDbm else prelimSensor.signalDbm,
+                            networkTechLabel = telemetry.networkTechLabel.ifBlank { prelimSensor.networkTechLabel },
+                            wifiLinkSpeedMbps = if (telemetry.wifiLinkSpeedMbps > 0) telemetry.wifiLinkSpeedMbps else prelimSensor.wifiLinkSpeedMbps
+                        )
+                    } else {
+                        prelimSensor
+                    }
+
                     val dao = db.appDao()
 
                     if (currentTrackedDateKey.isBlank()) {
                         currentTrackedDateKey = sensor.dateKey
                     } else if (currentTrackedDateKey != sensor.dateKey) {
-                        // Midnight rollover -> flush remaining snapshot for previous day
                         flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
                         currentTrackedDateKey = sensor.dateKey
                         pendingMaxTempC = 0f
                     }
 
-                    // Always record true peak temperature even when pinging is paused by Thermal Guard
                     if (sensor.batteryTempC > pendingMaxTempC) {
                         pendingMaxTempC = sensor.batteryTempC
                     }
@@ -380,7 +474,6 @@ class PulseForegroundService : Service() {
                             }
                         }
 
-                        // Record ping log for graph & 24h diagnostics
                         dao.insertLog(
                             PingLogEntity(
                                 timestamp = sensor.timestampMillis,
@@ -397,7 +490,6 @@ class PulseForegroundService : Service() {
                             )
                         )
                     } else {
-                        // Count true thermal pause incident only on transition into THERMAL_PAUSE
                         if (decision.state == EngineState.THERMAL_PAUSE && !wasThermalPaused) {
                             pendingThermalPauses++
                         }
@@ -405,6 +497,27 @@ class PulseForegroundService : Service() {
                             consecutiveTimeouts = 0
                         }
                     }
+
+                    val nowAfterPing = System.currentTimeMillis()
+
+                    // Optional Shizuku Real Radio Recovery when connection is truly stalled
+                    evaluateShizukuRadioRecovery(
+                        sensor = sensor,
+                        settings = settings,
+                        engineState = decision.state,
+                        didPing = didPing,
+                        pingSuccess = pingSuccess,
+                        shizukuReady = shizukuStatus.isReady,
+                        nowMillis = nowAfterPing
+                    )
+
+                    // Optional extended WRITE_SECURE_SETTINGS & Shizuku Data Saver power controls
+                    evaluateExtendedSystemTweaks(
+                        sensor = sensor,
+                        settings = settings,
+                        engineState = decision.state,
+                        shizukuReady = shizukuStatus.isReady
+                    )
 
                     // Evaluate optional system Private DNS auto-switch / Wi-Fi port 853 fallback
                     val privateDnsSnapshot = evaluatePrivateDnsController(
@@ -415,12 +528,11 @@ class PulseForegroundService : Service() {
                         pingSuccess = pingSuccess,
                         usedTargetIp = usedTargetIp,
                         prevConsecutiveTimeouts = prevConsecutiveTimeouts,
-                        nowMillis = System.currentTimeMillis()
+                        nowMillis = nowAfterPing
                     )
 
                     previousEngineState = decision.state
 
-                    // Update 96-block learned pattern in Room DB with cycle-normalized EMA weight
                     val updatedPattern = aiEngine.computeUpdatedPattern(
                         existing = currentPattern,
                         sensor = sensor,
@@ -430,7 +542,6 @@ class PulseForegroundService : Service() {
                     )
                     dao.upsertPattern(updatedPattern)
 
-                    // Update daily traffic comparison stats (Total Device vs NetPulse AI Ping)
                     updateDailyTraffic(
                         sensor = sensor,
                         pingRxBytes = pingBytesRx,
@@ -443,6 +554,7 @@ class PulseForegroundService : Service() {
                         settings.selectedDnsId,
                         settings.customDnsIp
                     )
+                    val refreshedShizuku = ShizukuBridge.status.value
                     val newStatus = PulseLiveStatus(
                         isRunning = true,
                         engineState = decision.state,
@@ -468,12 +580,20 @@ class PulseForegroundService : Service() {
                         privateDnsHost = privateDnsSnapshot.specifier,
                         privateDnsWifiFallbackActive = isWifiDotFallbackActive,
                         privateDnsEvent = lastPrivateDnsEvent,
-                        lastPrivateDnsSwitchMillis = lastPrivateDnsSwitchMillis
+                        lastPrivateDnsSwitchMillis = lastPrivateDnsSwitchMillis,
+                        shizukuAvailable = refreshedShizuku.binderAlive,
+                        shizukuPermGranted = refreshedShizuku.permissionGranted,
+                        shizukuServiceBound = refreshedShizuku.serviceBound,
+                        signalDbm = sensor.signalDbm,
+                        networkTechLabel = sensor.networkTechLabel,
+                        wifiLinkSpeedMbps = sensor.wifiLinkSpeedMbps,
+                        sessionRadioRecoveries = sessionRadioRecoveries,
+                        systemPowerTweakActive = systemPowerTweakActive,
+                        dataSaverAppliedByApp = appAppliedDataSaver
                     )
                     _liveStatus.value = newStatus
                     notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
 
-                    // Sleep passively (no CPU wakelock), waking early on screen or network change
                     val waitMillis = (decision.nextDelaySeconds * 1000L).coerceAtLeast(3_000L)
                     val wokeEarly = withTimeoutOrNull(waitMillis) {
                         wakeChannel.receive()
@@ -519,6 +639,167 @@ class PulseForegroundService : Service() {
     }
 
     /**
+     * Fetches GPS-free 4G/5G RSRP or Wi-Fi RSSI/link-speed via Shizuku with strict throttling
+     * (>= 20s when screen on, skipped during deep sleep) to keep CPU & battery overhead near zero.
+     */
+    private suspend fun fetchThrottledSignalTelemetry(
+        settings: NetPulseSettings,
+        networkKind: NetworkKind,
+        isScreenOn: Boolean,
+        shizukuReady: Boolean,
+        nowMillis: Long
+    ): SignalTelemetry? {
+        if (!settings.shizukuSignalTelemetryEnabled || !shizukuReady) {
+            cachedTelemetry = null
+            return null
+        }
+        if (networkKind == NetworkKind.NONE || networkKind == NetworkKind.OTHER) {
+            cachedTelemetry = null
+            lastTelemetryNetworkKind = networkKind
+            return null
+        }
+        val minIntervalMs = if (isScreenOn) TELEMETRY_INTERVAL_ACTIVE_MS else TELEMETRY_INTERVAL_IDLE_MS
+        val sameNet = (networkKind == lastTelemetryNetworkKind)
+        val existing = cachedTelemetry
+        if (sameNet && existing != null && (nowMillis - lastTelemetryFetchMillis) < minIntervalMs) {
+            return existing
+        }
+
+        val fresh = when (networkKind) {
+            NetworkKind.MOBILE -> ShizukuBridge.readCellularTelemetry()
+            NetworkKind.WIFI -> ShizukuBridge.readWifiTelemetry()
+            else -> null
+        }
+        lastTelemetryFetchMillis = nowMillis
+        lastTelemetryNetworkKind = networkKind
+        if (fresh != null) {
+            cachedTelemetry = fresh
+        }
+        return fresh ?: if (sameNet) existing else null
+    }
+
+    /**
+     * Escalates stalled Zombie Connections to real radio toggle via Shizuku (svc data / svc wifi)
+     * only when screen is on, timeouts hit >= 4 consecutive failures, and anti-flap cooldown is met.
+     */
+    private suspend fun evaluateShizukuRadioRecovery(
+        sensor: SensorSnapshot,
+        settings: NetPulseSettings,
+        engineState: EngineState,
+        didPing: Boolean,
+        pingSuccess: Boolean,
+        shizukuReady: Boolean,
+        nowMillis: Long
+    ) {
+        if (!settings.shizukuZombieRecoveryEnabled || !shizukuReady) return
+        if (!didPing || pingSuccess) return
+        if (!sensor.isScreenOn || !sensor.isNetworkConnected) return
+        if (engineState == EngineState.THERMAL_PAUSE || engineState == EngineState.BATTERY_ECO) return
+        if (consecutiveTimeouts < RADIO_RECOVERY_TIMEOUT_THRESHOLD) return
+
+        val cooldownMs = settings.shizukuRecoveryCooldownSec.coerceIn(120, 900) * 1000L
+        if ((nowMillis - lastRadioRecoveryMillis) < cooldownMs) return
+
+        lastRadioRecoveryMillis = nowMillis
+        val res = when (sensor.networkKind) {
+            NetworkKind.MOBILE -> ShizukuBridge.recoverMobileData()
+            NetworkKind.WIFI -> ShizukuBridge.recoverWifi()
+            else -> return
+        }
+        if (res.isSuccess) {
+            sessionRadioRecoveries++
+            sessionZombieRecoveries++
+            pendingZombieCount++
+            consecutiveTimeouts = 0
+        } else {
+            ErrorLogManager.logDetails(
+                ErrorCategory.NETWORK,
+                "PulseForegroundService.shizukuRadioRecovery",
+                "Shizuku radio recovery failed (${sensor.networkKind.name})",
+                "Exit=${res.exitCode}, Output=${res.output.take(200)}"
+            )
+        }
+    }
+
+    /**
+     * Applies optional WRITE_SECURE_SETTINGS & Shizuku power-saving controls cleanly with automatic restore:
+     * 1. mobile_data_always_on = 0 during Wi-Fi / AI Sleep / Doze (reduces standby 4G modem heat).
+     * 2. wifi_scan_always_enabled = 0 during AI Sleep / Doze / Battery Eco.
+     * 3. low_power = 1 during Thermal Pause or Battery Eco (unplugged only; auto-restored on recovery).
+     * 4. cmd netpolicy restrict-background = true during AI Sleep / Doze / Battery Eco (Shizuku).
+     */
+    private suspend fun evaluateExtendedSystemTweaks(
+        sensor: SensorSnapshot,
+        settings: NetPulseSettings,
+        engineState: EngineState,
+        shizukuReady: Boolean
+    ) {
+        val isSleepingOrEco = engineState == EngineState.AI_SLEEP ||
+            engineState == EngineState.DOZE_SLEEP ||
+            engineState == EngineState.BATTERY_ECO
+        val isThermalOrEco = engineState == EngineState.THERMAL_PAUSE ||
+            engineState == EngineState.BATTERY_ECO
+
+        var anyPowerTweak = false
+
+        if (systemSettingsManager.hasPermission()) {
+            if (settings.wssManageMobileDataAlwaysOn) {
+                val shouldKeepRadioStandby = !(sensor.networkKind == NetworkKind.WIFI || isSleepingOrEco)
+                systemSettingsManager.setMobileDataAlwaysOnManaged(shouldKeepRadioStandby, prefsRepo)
+                if (!shouldKeepRadioStandby) anyPowerTweak = true
+            }
+
+            if (settings.wssManageWifiScanAlways) {
+                val allowScan = !isSleepingOrEco
+                systemSettingsManager.setWifiScanAlwaysManaged(allowScan, prefsRepo)
+                if (!allowScan) anyPowerTweak = true
+            }
+
+            if (settings.wssThermalBatterySaverEnabled) {
+                val enableLowPower = isThermalOrEco && !sensor.isCharging
+                systemSettingsManager.applyThermalOrBatteryLowPower(
+                    shouldEnable = enableLowPower,
+                    isCharging = sensor.isCharging,
+                    prefsRepo = prefsRepo
+                )
+                if (enableLowPower) anyPowerTweak = true
+            } else if (settings.appAppliedLowPower) {
+                systemSettingsManager.applyThermalOrBatteryLowPower(
+                    shouldEnable = false,
+                    isCharging = sensor.isCharging,
+                    prefsRepo = prefsRepo
+                )
+            }
+        }
+
+        if (settings.shizukuDataSaverOnSleepEnabled && shizukuReady) {
+            val shouldRestrict = isSleepingOrEco && !sensor.isCharging
+            if (shouldRestrict && !appAppliedDataSaver) {
+                val current = ShizukuBridge.isRestrictBackgroundEnabled()
+                if (current == false) {
+                    origDataSaverState = false
+                    if (ShizukuBridge.setRestrictBackground(true).isSuccess) {
+                        appAppliedDataSaver = true
+                    }
+                }
+            } else if (!shouldRestrict && appAppliedDataSaver) {
+                if (ShizukuBridge.setRestrictBackground(origDataSaverState ?: false).isSuccess) {
+                    appAppliedDataSaver = false
+                    origDataSaverState = null
+                }
+            }
+            if (appAppliedDataSaver) anyPowerTweak = true
+        } else if (appAppliedDataSaver && shizukuReady) {
+            if (ShizukuBridge.setRestrictBackground(origDataSaverState ?: false).isSuccess) {
+                appAppliedDataSaver = false
+                origDataSaverState = null
+            }
+        }
+
+        systemPowerTweakActive = anyPowerTweak
+    }
+
+    /**
      * Full Private DNS controller:
      * 1. Handles Wi-Fi captive portals immediately ("off" mode).
      * 2. Detects Wi-Fi networks blocking DoT port 853 and drops to "opportunistic".
@@ -552,7 +833,6 @@ class PulseForegroundService : Service() {
         val isCaptivePortal = sensor.networkKind == NetworkKind.WIFI && privateDnsManager.isWifiCaptivePortal()
         val captivePortalCleared = lastCaptivePortalFlag && !isCaptivePortal
 
-        // Update tracked config state early
         lastSelectedDnsId = settings.selectedDnsId
         lastCustomDotHost = settings.customDotHostname
         lastAutoPrivateDnsEnabled = settings.autoPrivateDnsEnabled
@@ -587,13 +867,11 @@ class PulseForegroundService : Service() {
             return snapshot
         }
 
-        // Pause background switching during thermal protection & low battery eco mode
         val isGuardedPause = engineState == EngineState.THERMAL_PAUSE ||
             engineState == EngineState.BATTERY_ECO
         val isDeepSleep = engineState == EngineState.AI_SLEEP ||
             engineState == EngineState.DOZE_SLEEP
 
-        // 1. Immediate Wi-Fi captive portal handling (unless thermal/battery guard is active)
         if (!isGuardedPause && currentNetworkKind == NetworkKind.WIFI &&
             settings.wifiDotFallbackEnabled && isCaptivePortal
         ) {
@@ -620,17 +898,14 @@ class PulseForegroundService : Service() {
             return snapshot
         }
 
-        // If user turned off Wi-Fi fallback while in fallback, clear and re-sync DoT
         if (isWifiDotFallbackActive && !settings.wifiDotFallbackEnabled) {
             isWifiDotFallbackActive = false
         }
 
-        // Respect Thermal Guard, Battery Eco, AI Sleep, and Doze unless explicitly triggered
         if ((isGuardedPause || isDeepSleep) && !explicitSync && !settingsChanged) {
             return snapshot
         }
 
-        // 2. Exiting Wi-Fi fallback -> Mobile Data restores preferred DoT immediately
         val leavingWifiFallbackToMobile = isWifiDotFallbackActive && currentNetworkKind == NetworkKind.MOBILE
         val recheckWifiFallback = isWifiDotFallbackActive &&
             currentNetworkKind == NetworkKind.WIFI &&
@@ -678,7 +953,6 @@ class PulseForegroundService : Service() {
             return snapshot
         }
 
-        // Keep staying in Wi-Fi fallback until recheck interval passes
         if (isWifiDotFallbackActive && currentNetworkKind == NetworkKind.WIFI && !settingsChanged) {
             return snapshot
         }
@@ -698,7 +972,6 @@ class PulseForegroundService : Service() {
         val needsFailoverProbe = (didPing && !pingSuccess && consecutiveTimeouts >= 2) ||
             failoverRecoveredToDifferentIp
 
-        // On normal Wi-Fi connection change, probe DoT to catch silent port 853 blocks early
         val needsWifiPort853Check = currentNetworkKind == NetworkKind.WIFI &&
             settings.wifiDotFallbackEnabled &&
             networkChanged
@@ -736,7 +1009,6 @@ class PulseForegroundService : Service() {
                 }
                 return privateDnsManager.readCurrentState()
             }
-            // If all DoT hosts fail on Wi-Fi, drop to opportunistic mode so internet stays usable
             if (currentNetworkKind == NetworkKind.WIFI && settings.wifiDotFallbackEnabled) {
                 val fallbackReady = (nowMillis - lastFallbackToggleMillis) >= FALLBACK_ANTIFLAP_MS
                 if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME && fallbackReady) {
@@ -760,7 +1032,6 @@ class PulseForegroundService : Service() {
             return snapshot
         }
 
-        // Standard sync / Wi-Fi port 853 check / failover recovery sync
         val targetHost = candidates.firstOrNull() ?: return snapshot
         if (snapshot.mode == PrivateDnsManager.MODE_HOSTNAME &&
             cleanCurrentHost == targetHost &&
@@ -795,7 +1066,6 @@ class PulseForegroundService : Service() {
             return privateDnsManager.readCurrentState()
         }
 
-        // All DoT candidates unreachable on port 853
         if (currentNetworkKind == NetworkKind.WIFI && settings.wifiDotFallbackEnabled) {
             val fallbackReady = !isWifiDotFallbackActive ||
                 (nowMillis - lastFallbackToggleMillis) >= FALLBACK_ANTIFLAP_MS
@@ -969,7 +1239,7 @@ class PulseForegroundService : Service() {
         }
 
         val stateShort = locCtx.getString(status.engineState.shortLabelRes)
-        val netLabel = locCtx.getString(status.networkKind.labelRes)
+        val netLabel = status.networkTechLabel.ifBlank { locCtx.getString(status.networkKind.labelRes) }
         val title = locCtx.getString(R.string.notif_pulse_title, stateShort)
         val content = locCtx.getString(
             R.string.notif_pulse_content,
@@ -1056,6 +1326,9 @@ class PulseForegroundService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val WIFI_FALLBACK_RECHECK_MS = 5 * 60 * 1000L
         private const val FALLBACK_ANTIFLAP_MS = 30 * 1000L
+        private const val TELEMETRY_INTERVAL_ACTIVE_MS = 20_000L
+        private const val TELEMETRY_INTERVAL_IDLE_MS = 90_000L
+        private const val RADIO_RECOVERY_TIMEOUT_THRESHOLD = 4
 
         const val ACTION_START = "com.muzrc.netpulseai.ACTION_START"
         const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"

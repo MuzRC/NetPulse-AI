@@ -15,6 +15,7 @@ import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UsagePatternEntity
+import com.muzrc.netpulseai.shizuku.SignalTelemetry
 import com.muzrc.netpulseai.util.LocaleManager
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -51,14 +52,17 @@ data class SensorSnapshot(
     val deltaMobileRxBytes: Long,
     val deltaMobileTxBytes: Long,
     val deltaWifiRxBytes: Long,
-    val deltaWifiTxBytes: Long
+    val deltaWifiTxBytes: Long,
+    val networkTechLabel: String = "",
+    val signalDbm: Int = Int.MIN_VALUE,
+    val wifiLinkSpeedMbps: Int = -1
 ) {
     val deltaTotalBytes: Long get() = deltaTotalRxBytes + deltaTotalTxBytes
 }
 
 /**
  * Monitors 6 ultra-lightweight Android hardware sensors without location/GPS permissions:
- * 1. Network type & signal strength (ConnectivityManager)
+ * 1. Network type & signal strength (ConnectivityManager + optional Shizuku telemetry)
  * 2. Time context & weekday/weekend (LocalDateTime)
  * 3. Charging status & battery level (BatteryManager)
  * 4. Screen state & Deep Doze (PowerManager)
@@ -87,7 +91,7 @@ class SensorMonitor(private val context: Context) {
         initializedTraffic = true
     }
 
-    fun captureSnapshot(): SensorSnapshot {
+    fun captureSnapshot(shizukuTelemetry: SignalTelemetry? = null): SensorSnapshot {
         val nowMillis = System.currentTimeMillis()
         val now = LocalDateTime.now()
         val dateKey = now.format(dateFormatter)
@@ -104,8 +108,18 @@ class SensorMonitor(private val context: Context) {
         val isScreenOn = runCatching { powerManager.isInteractive }.getOrDefault(false)
         val isDozeMode = runCatching { powerManager.isDeviceIdleMode }.getOrDefault(false)
 
-        // Sensor 1: Network & Signal Strength
-        val (networkKind, isConnected, signalLevel) = readNetworkState()
+        // Sensor 1: Network & Signal Strength (enriched by optional Shizuku telemetry)
+        val (networkKind, isConnected, rawSignalLevel, rawDbm) = readNetworkState()
+        val finalSignalLevel = when {
+            shizukuTelemetry != null && shizukuTelemetry.signalLevel in 0..4 -> shizukuTelemetry.signalLevel
+            else -> rawSignalLevel
+        }
+        val finalDbm = when {
+            shizukuTelemetry != null && shizukuTelemetry.signalDbm != Int.MIN_VALUE -> shizukuTelemetry.signalDbm
+            else -> rawDbm
+        }
+        val finalTechLabel = shizukuTelemetry?.networkTechLabel.orEmpty()
+        val finalLinkSpeed = shizukuTelemetry?.wifiLinkSpeedMbps ?: -1
 
         // Sensor 3 & 6: Battery, Charging & Thermal Temperature
         val (tempC, battPct, isCharging) = readBatteryState()
@@ -139,7 +153,6 @@ class SensorMonitor(private val context: Context) {
             lastMobileTx = currentMobileTx
         }
 
-        // Estimate Wi-Fi delta from total minus mobile
         val dWifiRx = (dTotalRx - dMobileRx).coerceAtLeast(0L)
         val dWifiTx = (dTotalTx - dMobileTx).coerceAtLeast(0L)
 
@@ -155,7 +168,7 @@ class SensorMonitor(private val context: Context) {
             isDozeMode = isDozeMode,
             networkKind = networkKind,
             isNetworkConnected = isConnected,
-            signalLevel = signalLevel,
+            signalLevel = finalSignalLevel,
             batteryTempC = tempC,
             batteryPercent = battPct,
             isCharging = isCharging,
@@ -164,7 +177,10 @@ class SensorMonitor(private val context: Context) {
             deltaMobileRxBytes = dMobileRx,
             deltaMobileTxBytes = dMobileTx,
             deltaWifiRxBytes = dWifiRx,
-            deltaWifiTxBytes = dWifiTx
+            deltaWifiTxBytes = dWifiTx,
+            networkTechLabel = finalTechLabel,
+            signalDbm = finalDbm,
+            wifiLinkSpeedMbps = finalLinkSpeed
         )
     }
 
@@ -175,16 +191,23 @@ class SensorMonitor(private val context: Context) {
         return rx to tx
     }
 
-    private fun readNetworkState(): Triple<NetworkKind, Boolean, Int> {
+    private data class RawNetworkInfo(
+        val kind: NetworkKind,
+        val connected: Boolean,
+        val level: Int,
+        val dbm: Int
+    )
+
+    private fun readNetworkState(): RawNetworkInfo {
         return try {
             val activeNetwork = connectivityManager.activeNetwork
-                ?: return Triple(NetworkKind.NONE, false, -1)
+                ?: return RawNetworkInfo(NetworkKind.NONE, false, -1, Int.MIN_VALUE)
             val caps = connectivityManager.getNetworkCapabilities(activeNetwork)
-                ?: return Triple(NetworkKind.NONE, false, -1)
+                ?: return RawNetworkInfo(NetworkKind.NONE, false, -1, Int.MIN_VALUE)
 
             val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             if (!hasInternet) {
-                return Triple(NetworkKind.NONE, false, -1)
+                return RawNetworkInfo(NetworkKind.NONE, false, -1, Int.MIN_VALUE)
             }
 
             val kind = when {
@@ -193,18 +216,17 @@ class SensorMonitor(private val context: Context) {
                 else -> NetworkKind.OTHER
             }
 
-            val signalLevel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            var signalLevel = -1
+            var rawDbm = Int.MIN_VALUE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val dbm = caps.signalStrength
-                if (dbm == NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED || dbm == Int.MIN_VALUE) {
-                    -1
-                } else {
-                    mapDbmToLevel(dbm, kind == NetworkKind.WIFI)
+                if (dbm != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED && dbm != Int.MIN_VALUE) {
+                    rawDbm = dbm
+                    signalLevel = mapDbmToLevel(dbm, kind == NetworkKind.WIFI)
                 }
-            } else {
-                -1
             }
 
-            Triple(kind, true, signalLevel)
+            RawNetworkInfo(kind, true, signalLevel, rawDbm)
         } catch (e: Exception) {
             val loc = LocaleManager.localizedContext(context)
             ErrorLogManager.log(
@@ -213,7 +235,7 @@ class SensorMonitor(private val context: Context) {
                 message = e.localizedMessage ?: loc.getString(R.string.err_read_network_state),
                 throwable = e
             )
-            Triple(NetworkKind.NONE, false, -1)
+            RawNetworkInfo(NetworkKind.NONE, false, -1, Int.MIN_VALUE)
         }
     }
 
@@ -227,7 +249,6 @@ class SensorMonitor(private val context: Context) {
                 else -> 0
             }
         } else {
-            // LTE RSRP / Cellular dBm
             when {
                 dbm >= -85 -> 4
                 dbm >= -98 -> 3
@@ -277,7 +298,6 @@ class SensorMonitor(private val context: Context) {
     private fun computePositiveDelta(previous: Long, current: Long): Long {
         if (current < previous) return 0L
         val diff = current - previous
-        // Guard against false spikes when system counters reset
         return if (diff > 500_000_000L) 0L else diff
     }
 }

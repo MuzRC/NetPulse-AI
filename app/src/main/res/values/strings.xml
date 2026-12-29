@@ -498,4 +498,69 @@
     <string name="msg_pdns_probe_failed">No DoT server reachable on port 853 right now.</string>
     <string name="msg_pdns_restored">Original Private DNS restored (%1$s).</string>
     <string name="msg_pdns_restore_failed">Failed to restore Private DNS: %1$s</string>
+
+    <!-- Shizuku Integration & Extended WRITE_SECURE_SETTINGS (Phase 3B) -->
+    <string name="settings_shizuku_title">Shizuku Integration (Shell UID 2000)</string>
+    <string name="settings_shizuku_sub">Optional shell power for 1-tap grants, real radio recovery, telemetry &amp; silent updates.</string>
+    <string name="shizuku_badge_ready">Ready</string>
+    <string name="shizuku_badge_perm_needed">Grant Access</string>
+    <string name="shizuku_badge_offline">Not Running</string>
+    <string name="shizuku_badge_outdated">Update Shizuku</string>
+    <string name="shizuku_status_ready_fmt">Shizuku v%1$d active (UID %2$d) • Service %3$s</string>
+    <string name="shizuku_svc_bound">bound</string>
+    <string name="shizuku_svc_standby">standby</string>
+    <string name="shizuku_offline_guide">Start Shizuku via Wireless Debugging first to unlock 1-tap permission grants and advanced shell controls.</string>
+    <string name="shizuku_perm_guide">Shizuku is running. Allow NetPulse AI to connect to Shizuku.</string>
+    <string name="btn_shizuku_request_perm">Allow Shizuku</string>
+    <string name="btn_shizuku_auto_grant">1-Tap Auto-Grant (WSS + Battery)</string>
+    <string name="btn_shizuku_grant_short">Auto-Grant</string>
+    <string name="switch_shizuku_radio_title">Real Zombie Radio Recovery</string>
+    <string name="switch_shizuku_radio_sub">Toggles mobile data or Wi-Fi (svc data/wifi) after 4+ timeouts while screen is on.</string>
+    <string name="slider_shizuku_recovery_cooldown">Radio Recovery Cooldown (Anti-Flap)</string>
+    <string name="switch_shizuku_silent_update_title">Silent Auto-Install App Updates</string>
+    <string name="switch_shizuku_silent_update_sub">Installs verified GitHub APK updates automatically via Shizuku (falls back safely if offline).</string>
+    <string name="switch_shizuku_telemetry_title">GPS-Free Signal Telemetry</string>
+    <string name="switch_shizuku_telemetry_sub">Reads real 4G/5G RSRP (dBm) &amp; Wi-Fi link speed via shell without location permission.</string>
+    <string name="switch_shizuku_datasaver_title">System Data Saver During AI Sleep</string>
+    <string name="switch_shizuku_datasaver_sub">Enables restrict-background during AI Sleep / Battery Eco and restores on wake.</string>
+    <string name="btn_shizuku_test_radio">Test Radio Reset</string>
+
+    <string name="settings_wss_tweaks_title">Extended System Controls (WSS)</string>
+    <string name="settings_wss_tweaks_sub">Uses WRITE_SECURE_SETTINGS directly (persists 24/7 after reboot without Shizuku).</string>
+    <string name="wss_badge_active">Unlocked</string>
+    <string name="wss_badge_locked">WSS Needed</string>
+    <string name="wss_live_status_fmt">4G Standby: %1$s • Wi-Fi Scan: %2$s • Saver: %3$s</string>
+    <string name="wss_val_on">On</string>
+    <string name="wss_val_off">Off</string>
+    <string name="wss_val_unknown">--</string>
+    <string name="switch_wss_mobile_always_title">Pause 4G Standby on Wi-Fi &amp; Sleep</string>
+    <string name="switch_wss_mobile_always_sub">Sets mobile_data_always_on = 0 on Wi-Fi/AI Sleep to cut modem heat &amp; drain.</string>
+    <string name="switch_wss_wifi_scan_title">Pause Background Wi-Fi Scanning</string>
+    <string name="switch_wss_wifi_scan_sub">Sets wifi_scan_always_enabled = 0 during AI Sleep / Eco and restores on wake.</string>
+    <string name="switch_wss_thermal_saver_title">Auto Battery Saver on Thermal/Eco</string>
+    <string name="switch_wss_thermal_saver_sub">Enables Android Battery Saver during Thermal Pause or Battery Eco (unplugged only).</string>
+    <string name="btn_wss_restore_all">Restore Original System Settings</string>
+
+    <string name="dash_shizuku_ready">Shizuku Ready</string>
+    <string name="dash_power_tweak_active">Power Guard Active</string>
+    <string name="sub_signal_dbm_bars">%1$d dBm • %2$d/4 bars</string>
+    <string name="sub_signal_dbm_only">%1$d dBm</string>
+    <string name="sub_wifi_dbm_speed">%1$d dBm • %2$d Mbps</string>
+    <string name="sub_zombie_and_radio">Stall: %1$dx • Radio: %2$dx</string>
+
+    <string name="msg_shizuku_not_running">Shizuku service is not running. Start Shizuku app first.</string>
+    <string name="msg_shizuku_outdated">Please update Shizuku to version 11 or newer.</string>
+    <string name="msg_shizuku_perm_requested">Shizuku permission prompt requested.</string>
+    <string name="msg_shizuku_already_granted">Shizuku access is already granted.</string>
+    <string name="msg_shizuku_required_feature">Allow Shizuku first to enable this shell feature.</string>
+    <string name="msg_shizuku_grant_all_ok">Auto-grant succeeded: WRITE_SECURE_SETTINGS &amp; battery whitelist enabled.</string>
+    <string name="msg_shizuku_grant_partial">Partial grant — WSS: %1$s, Battery: %2$s.</string>
+    <string name="msg_shizuku_grant_failed">Auto-grant failed via Shizuku. Check Shizuku status.</string>
+    <string name="msg_shizuku_radio_reset_ok">Radio connection refreshed via Shizuku.</string>
+    <string name="msg_shizuku_radio_reset_fail">Radio refresh failed: %1$s</string>
+    <string name="msg_shizuku_radio_no_net">No active Wi-Fi or Mobile Data connection to refresh.</string>
+    <string name="msg_shizuku_silent_installing">Installing v%1$s silently via Shizuku…</string>
+    <string name="msg_wss_perm_required">Grant WRITE_SECURE_SETTINGS first (via 1-Tap Shizuku or ADB).</string>
+    <string name="msg_wss_restored_ok">Original system settings restored.</string>
+    <string name="msg_wss_restored_fail">Failed to restore one or more system settings.</string>
 </resources>

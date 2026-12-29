@@ -87,7 +87,22 @@ data class NetPulseSettings(
     val privateDnsCooldownSec: Int = 180,
     val hasSavedOriginalPrivateDns: Boolean = false,
     val originalPrivateDnsMode: String = "",
-    val originalPrivateDnsSpecifier: String = ""
+    val originalPrivateDnsSpecifier: String = "",
+    // Shizuku Advanced Controls (all opt-in / off by default)
+    val shizukuZombieRecoveryEnabled: Boolean = false,
+    val shizukuRecoveryCooldownSec: Int = 300,
+    val shizukuSilentInstallEnabled: Boolean = false,
+    val shizukuSignalTelemetryEnabled: Boolean = false,
+    val shizukuDataSaverOnSleepEnabled: Boolean = false,
+    // Extended WRITE_SECURE_SETTINGS Controls (all opt-in / off by default)
+    val wssManageMobileDataAlwaysOn: Boolean = false,
+    val wssManageWifiScanAlways: Boolean = false,
+    val wssThermalBatterySaverEnabled: Boolean = false,
+    val hasSavedOrigMobileAlwaysOn: Boolean = false,
+    val origMobileAlwaysOn: Int = -1,
+    val hasSavedOrigWifiScanAlways: Boolean = false,
+    val origWifiScanAlways: Int = -1,
+    val appAppliedLowPower: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -117,6 +132,23 @@ class UserPreferencesRepository(private val context: Context) {
         val HAS_SAVED_ORIG_PDNS = booleanPreferencesKey("has_saved_original_private_dns")
         val ORIG_PDNS_MODE = stringPreferencesKey("original_private_dns_mode")
         val ORIG_PDNS_SPECIFIER = stringPreferencesKey("original_private_dns_specifier")
+
+        // Shizuku Advanced Controls
+        val SHIZUKU_ZOMBIE_RECOVERY = booleanPreferencesKey("shizuku_zombie_recovery_enabled")
+        val SHIZUKU_RECOVERY_COOLDOWN_SEC = intPreferencesKey("shizuku_recovery_cooldown_sec")
+        val SHIZUKU_SILENT_INSTALL = booleanPreferencesKey("shizuku_silent_install_enabled")
+        val SHIZUKU_SIGNAL_TELEMETRY = booleanPreferencesKey("shizuku_signal_telemetry_enabled")
+        val SHIZUKU_DATA_SAVER_SLEEP = booleanPreferencesKey("shizuku_data_saver_on_sleep_enabled")
+
+        // Extended WRITE_SECURE_SETTINGS Controls
+        val WSS_MOBILE_DATA_ALWAYS_ON = booleanPreferencesKey("wss_manage_mobile_data_always_on")
+        val WSS_WIFI_SCAN_ALWAYS = booleanPreferencesKey("wss_manage_wifi_scan_always")
+        val WSS_THERMAL_BATTERY_SAVER = booleanPreferencesKey("wss_thermal_battery_saver_enabled")
+        val HAS_SAVED_ORIG_MOBILE_ALWAYS = booleanPreferencesKey("has_saved_orig_mobile_always_on")
+        val ORIG_MOBILE_ALWAYS = intPreferencesKey("orig_mobile_always_on")
+        val HAS_SAVED_ORIG_WIFI_SCAN = booleanPreferencesKey("has_saved_orig_wifi_scan_always")
+        val ORIG_WIFI_SCAN = intPreferencesKey("orig_wifi_scan_always")
+        val APP_APPLIED_LOW_POWER = booleanPreferencesKey("app_applied_low_power")
     }
 
     val settingsFlow: Flow<NetPulseSettings> = context.netPulseDataStore.data
@@ -152,7 +184,20 @@ class UserPreferencesRepository(private val context: Context) {
                 privateDnsCooldownSec = prefs[Keys.PRIVATE_DNS_COOLDOWN_SEC] ?: 180,
                 hasSavedOriginalPrivateDns = prefs[Keys.HAS_SAVED_ORIG_PDNS] ?: false,
                 originalPrivateDnsMode = prefs[Keys.ORIG_PDNS_MODE] ?: "",
-                originalPrivateDnsSpecifier = prefs[Keys.ORIG_PDNS_SPECIFIER] ?: ""
+                originalPrivateDnsSpecifier = prefs[Keys.ORIG_PDNS_SPECIFIER] ?: "",
+                shizukuZombieRecoveryEnabled = prefs[Keys.SHIZUKU_ZOMBIE_RECOVERY] ?: false,
+                shizukuRecoveryCooldownSec = prefs[Keys.SHIZUKU_RECOVERY_COOLDOWN_SEC] ?: 300,
+                shizukuSilentInstallEnabled = prefs[Keys.SHIZUKU_SILENT_INSTALL] ?: false,
+                shizukuSignalTelemetryEnabled = prefs[Keys.SHIZUKU_SIGNAL_TELEMETRY] ?: false,
+                shizukuDataSaverOnSleepEnabled = prefs[Keys.SHIZUKU_DATA_SAVER_SLEEP] ?: false,
+                wssManageMobileDataAlwaysOn = prefs[Keys.WSS_MOBILE_DATA_ALWAYS_ON] ?: false,
+                wssManageWifiScanAlways = prefs[Keys.WSS_WIFI_SCAN_ALWAYS] ?: false,
+                wssThermalBatterySaverEnabled = prefs[Keys.WSS_THERMAL_BATTERY_SAVER] ?: false,
+                hasSavedOrigMobileAlwaysOn = prefs[Keys.HAS_SAVED_ORIG_MOBILE_ALWAYS] ?: false,
+                origMobileAlwaysOn = prefs[Keys.ORIG_MOBILE_ALWAYS] ?: -1,
+                hasSavedOrigWifiScanAlways = prefs[Keys.HAS_SAVED_ORIG_WIFI_SCAN] ?: false,
+                origWifiScanAlways = prefs[Keys.ORIG_WIFI_SCAN] ?: -1,
+                appAppliedLowPower = prefs[Keys.APP_APPLIED_LOW_POWER] ?: false
             )
         }
 
@@ -257,6 +302,76 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.HAS_SAVED_ORIG_PDNS] = false
             prefs[Keys.ORIG_PDNS_MODE] = ""
             prefs[Keys.ORIG_PDNS_SPECIFIER] = ""
+        }
+    }
+
+    // --- Shizuku Setters ---
+
+    suspend fun setShizukuZombieRecoveryEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.SHIZUKU_ZOMBIE_RECOVERY] = enabled }
+    }
+
+    suspend fun setShizukuRecoveryCooldownSec(seconds: Int) {
+        context.netPulseDataStore.edit {
+            it[Keys.SHIZUKU_RECOVERY_COOLDOWN_SEC] = seconds.coerceIn(120, 900)
+        }
+    }
+
+    suspend fun setShizukuSilentInstallEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.SHIZUKU_SILENT_INSTALL] = enabled }
+    }
+
+    suspend fun setShizukuSignalTelemetryEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.SHIZUKU_SIGNAL_TELEMETRY] = enabled }
+    }
+
+    suspend fun setShizukuDataSaverOnSleepEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.SHIZUKU_DATA_SAVER_SLEEP] = enabled }
+    }
+
+    // --- Extended WRITE_SECURE_SETTINGS Setters & Backups ---
+
+    suspend fun setWssManageMobileDataAlwaysOn(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.WSS_MOBILE_DATA_ALWAYS_ON] = enabled }
+    }
+
+    suspend fun setWssManageWifiScanAlways(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.WSS_WIFI_SCAN_ALWAYS] = enabled }
+    }
+
+    suspend fun setWssThermalBatterySaverEnabled(enabled: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.WSS_THERMAL_BATTERY_SAVER] = enabled }
+    }
+
+    suspend fun saveOriginalMobileDataAlwaysOnIfMissing(value: Int) {
+        context.netPulseDataStore.edit { prefs ->
+            if (prefs[Keys.HAS_SAVED_ORIG_MOBILE_ALWAYS] != true) {
+                prefs[Keys.HAS_SAVED_ORIG_MOBILE_ALWAYS] = true
+                prefs[Keys.ORIG_MOBILE_ALWAYS] = value
+            }
+        }
+    }
+
+    suspend fun saveOriginalWifiScanAlwaysIfMissing(value: Int) {
+        context.netPulseDataStore.edit { prefs ->
+            if (prefs[Keys.HAS_SAVED_ORIG_WIFI_SCAN] != true) {
+                prefs[Keys.HAS_SAVED_ORIG_WIFI_SCAN] = true
+                prefs[Keys.ORIG_WIFI_SCAN] = value
+            }
+        }
+    }
+
+    suspend fun setAppAppliedLowPower(applied: Boolean) {
+        context.netPulseDataStore.edit { it[Keys.APP_APPLIED_LOW_POWER] = applied }
+    }
+
+    suspend fun clearSystemTweaksBackups() {
+        context.netPulseDataStore.edit { prefs ->
+            prefs[Keys.HAS_SAVED_ORIG_MOBILE_ALWAYS] = false
+            prefs[Keys.ORIG_MOBILE_ALWAYS] = -1
+            prefs[Keys.HAS_SAVED_ORIG_WIFI_SCAN] = false
+            prefs[Keys.ORIG_WIFI_SCAN] = -1
+            prefs[Keys.APP_APPLIED_LOW_POWER] = false
         }
     }
 
