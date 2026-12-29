@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-29 (Fasa 3B [2/2]: UI Shizuku, Auto-Grant 1-Klik, Kawalan WSS & Dwibahasa)
+Kemaskini Terakhir: 2026-12-29 (Hotfix ShizukuProvider & ProGuard R8 IPC)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,14 +24,14 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Fasa 3B]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Hotfix Shizuku]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts                                    [DIUBAH - Fasa 3A]
-│   ├── proguard-rules.pro                                  [DIUBAH - Fasa 3A]
+│   ├── proguard-rules.pro                                  [DIUBAH - Hotfix Shizuku: keep moe.shizuku.**]
 │   └── src
 │       └── main
-│           ├── AndroidManifest.xml
+│           ├── AndroidManifest.xml                         [DIUBAH - Hotfix Shizuku: ShizukuProvider + queries]
 │           ├── aidl
 │           │   └── com
 │           │       └── muzrc
@@ -95,7 +95,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── strings.xml                         [DIUBAH - Fasa 3B]
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   └── strings.xml                         [DIUBAH - Fasa 3B]
+│               │   ├── strings.xml                         [DIUBAH - Fasa 3B]
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -108,15 +108,12 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 53 files
 
-[REKOD PERUBAHAN FAIL - FASA 3B (2/2) UI SHIZUKU, KAWALAN WSS & DWIBAHASA]
-- DITAMBAH: Tiada (semua fail teras Fasa 3A kekal & tidak dijana semula mengikut Peraturan #6).
-- DIUBAH (6 fail):
-  * app/src/main/java/com/muzrc/netpulseai/ui/NetPulseViewModel.kt (tambah aliran shizukuStatus & systemTweaksState, permintaan izin Shizuku, Auto-Grant 1-Klik WRITE_SECURE_SETTINGS + pengecualian bateri, suis pemulihan radio zombie + cooldown + ujian reset radio, suis silent auto-install + sokongan pada installVerifiedApk, telemetri isyarat tanpa GPS, Data Saver tidur AI, 3 suis kawalan sistem WRITE_SECURE_SETTINGS + butang Pulih Semua Tetapan Sistem Asal).
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt (tambah kad Kawalan Sistem Tambahan WRITE_SECURE_SETTINGS dalam Seksyen 1, kad Integrasi Shizuku UID 2000 & Auto-Grant 1-Klik dalam Seksyen 2, serta butang pantas Auto-Izin Shizuku pada kad Private DNS & baris izin WRITE_SECURE_SETTINGS).
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/DashboardScreen.kt (papar lencana Shizuku Sedia & Jimat Kuasa Aktif, teknologi rangkaian 4G/5G/Wi-Fi + dBm + kelajuan pautan Mbps pada kad Rangkaian, serta kaunter pemulihan radio pada kad Data Ping Sesi).
-  * app/src/main/res/values/strings.xml (tambah semua rentetan EN Shizuku & WSS dengan escape AAPT2 sah).
-  * app/src/main/res/values-ms/strings.xml (tambah semua rentetan MS Shizuku & WSS dengan escape AAPT2 sah).
-  * PANDUAN_HANDOFF_AI.txt (kemaskini status akhir Fasa 3B & arahan Termux).
+[REKOD PERUBAHAN FAIL - HOTFIX SHIZUKU PROVIDER & R8]
+- DITAMBAH: Tiada.
+- DIUBAH (3 fail):
+  * app/src/main/AndroidManifest.xml (daftar rikka.shizuku.ShizukuProvider dengan authority ${applicationId}.shizuku dan izin INTERACT_ACROSS_USERS_FULL supaya pelayan Shizuku boleh menghantar binder kepada NetPulse AI, serta tambah <queries> untuk moe.shizuku.privileged.api bagi Android 11+).
+  * app/proguard-rules.pro (tambah -keep class moe.shizuku.** { *; } dan -dontwarn moe.shizuku.** supaya kelas IPC pelayan Shizuku tidak digugurkan oleh R8 dalam binaan release).
+  * PANDUAN_HANDOFF_AI.txt (kemaskini rekod hotfix & arahan Termux).
 - DIPADAM: Tiada.
 - SKEMA ROOM DATABASE: Kekal tidak berubah.
 
@@ -133,24 +130,19 @@ REKOD STATUS KERJA (PERATURAN #7)
 - Patch Pembaikan In-App Updater #1: PackageInstaller.Session, InstallResultReceiver, ACTION_PAUSE_FOR_UPDATE, auto-sambung ACTION_MY_PACKAGE_REPLACED & UX Installing.
 - Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 + Hotfix Escape Build #1.
 - AUTO PRIVATE DNS FASA 1 & FASA 2 + WORKFLOW AUTO-RUN: SIAP & lulus binaan APK di GitHub Actions.
-- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 1 / FASA 3A (SIAP - NetPulse-AI_ShizukuWSS_Fasa1_2.zip):
-  * Shizuku SDK 13.1.5 + AIDL ShellUserService + ShizukuBridge + SystemSettingsManager + PulseForegroundService + UpdateDownloadService + AppUpdateManager + SensorMonitor + UserPreferences + DiagnosticJsonHelper.
-- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 2 / FASA 3B (SIAP - NetPulse-AI_ShizukuWSS_Fasa2.zip):
-  * UI penuh SettingsScreen, DashboardScreen, NetPulseViewModel, dwibahasa EN/MS & PANDUAN_HANDOFF_AI.txt.
+- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 1 (3A) & FASA 2 (3B): SIAP & lulus binaan APK di GitHub Actions.
+- HOTFIX SHIZUKU PROVIDER & R8 (SIAP - NetPulse-AI_Hotfix_ShizukuProvider.zip):
+  * Daftar ShizukuProvider & <queries> dalam AndroidManifest.xml + kekalkan moe.shizuku.** dalam proguard-rules.pro supaya binder Shizuku diterima dengan lancar pada binaan release.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak Fasa 1 (jika belum) dan Fasa 2 ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main untuk binaan automatik APK di GitHub Actions.
+- Ekstrak NetPulse-AI_Hotfix_ShizukuProvider.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main untuk binaan APK automatik di GitHub Actions.
 
 [DALAM PERANCANGAN]
 - Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi).
-- Hidupkan Shizuku, tekan "Benarkan Shizuku" -> "Auto-Izin 1-Klik (WSS + Bateri)" dalam Tetapan.
-- Aktifkan ciri pilihan (Telemetri Isyarat Tanpa GPS, Pemulihan Radio Zombie, Auto-Pasang Senyap, Kawalan Sistem WSS) dan uji kestabilan serta semak laporan JSON diagnostik baharu.
+- Buka Tetapan -> Integrasi Shizuku (status bertukar kepada "Sedia / Ready"), tekan "Auto-Izin 1-Klik (WSS + Bateri)".
+- Uji ciri pilihan (Telemetri Isyarat Tanpa GPS, Pemulihan Radio Zombie, Auto-Pasang Senyap, Kawalan Sistem WSS) dan semak laporan JSON diagnostik baharu.
 
 ================================================================================
 ARAHAN PANTAS TERMUX (UNZIP + GIT PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-# Jika Fasa 1 SUDAH diekstrak sebelum ini:
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 3B (2/2): UI Shizuku, Auto-Grant 1-Klik, kawalan WSS & dwibahasa") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
-
-# Jika Fasa 1 & Fasa 2 BELUM diekstrak lagi (gabung terus sekali push):
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa1_2.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_ShizukuWSS_Fasa2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Fasa 3A+3B: Integrasi penuh Shizuku UID 2000 & kawalan WRITE_SECURE_SETTINGS") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Hotfix_ShizukuProvider.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Hotfix: Daftar ShizukuProvider dalam Manifest & kekalkan moe.shizuku untuk R8") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
