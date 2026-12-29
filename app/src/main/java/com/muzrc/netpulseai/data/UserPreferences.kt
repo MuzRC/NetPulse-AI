@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.muzrc.netpulseai.R
@@ -77,9 +76,6 @@ data class NetPulseSettings(
     val peakIntervalSec: Int = 18,
     val normalIntervalSec: Int = 45,
     val wifiRelaxedIntervalSec: Int = 50,
-    val preWakeMinutes: Int = 5,
-    val firstLaunchTimestamp: Long = 0L,
-    val activeProfileName: String = "Default Adaptive AI",
     // System Private DNS Auto-Switch (requires optional WRITE_SECURE_SETTINGS via ADB/Shizuku)
     val autoPrivateDnsEnabled: Boolean = false,
     val wifiDotFallbackEnabled: Boolean = true,
@@ -121,9 +117,6 @@ class UserPreferencesRepository(private val context: Context) {
         val PEAK_INTERVAL_SEC = intPreferencesKey("peak_interval_sec")
         val NORMAL_INTERVAL_SEC = intPreferencesKey("normal_interval_sec")
         val WIFI_INTERVAL_SEC = intPreferencesKey("wifi_interval_sec")
-        val PRE_WAKE_MINUTES = intPreferencesKey("pre_wake_minutes")
-        val FIRST_LAUNCH_TS = longPreferencesKey("first_launch_ts")
-        val ACTIVE_PROFILE_NAME = stringPreferencesKey("active_profile_name")
 
         val AUTO_PRIVATE_DNS = booleanPreferencesKey("auto_private_dns_enabled")
         val WIFI_DOT_FALLBACK = booleanPreferencesKey("wifi_dot_fallback_enabled")
@@ -175,9 +168,6 @@ class UserPreferencesRepository(private val context: Context) {
                 peakIntervalSec = prefs[Keys.PEAK_INTERVAL_SEC] ?: 18,
                 normalIntervalSec = prefs[Keys.NORMAL_INTERVAL_SEC] ?: 45,
                 wifiRelaxedIntervalSec = prefs[Keys.WIFI_INTERVAL_SEC] ?: 50,
-                preWakeMinutes = prefs[Keys.PRE_WAKE_MINUTES] ?: 5,
-                firstLaunchTimestamp = prefs[Keys.FIRST_LAUNCH_TS] ?: 0L,
-                activeProfileName = prefs[Keys.ACTIVE_PROFILE_NAME] ?: "Default Adaptive AI",
                 autoPrivateDnsEnabled = prefs[Keys.AUTO_PRIVATE_DNS] ?: false,
                 wifiDotFallbackEnabled = prefs[Keys.WIFI_DOT_FALLBACK] ?: true,
                 customDotHostname = prefs[Keys.CUSTOM_DOT_HOSTNAME] ?: "",
@@ -202,15 +192,6 @@ class UserPreferencesRepository(private val context: Context) {
         }
 
     suspend fun getCurrentSettings(): NetPulseSettings = settingsFlow.first()
-
-    suspend fun ensureFirstLaunchRecorded(nowMillis: Long = System.currentTimeMillis()) {
-        context.netPulseDataStore.edit { prefs ->
-            val current = prefs[Keys.FIRST_LAUNCH_TS] ?: 0L
-            if (current <= 0L) {
-                prefs[Keys.FIRST_LAUNCH_TS] = nowMillis
-            }
-        }
-    }
 
     suspend fun setAppLanguage(language: AppLanguage) {
         LocaleManager.setLanguage(context, language)
@@ -372,30 +353,6 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.HAS_SAVED_ORIG_WIFI_SCAN] = false
             prefs[Keys.ORIG_WIFI_SCAN] = -1
             prefs[Keys.APP_APPLIED_LOW_POWER] = false
-        }
-    }
-
-    suspend fun applyImportedProfile(profile: ImportedAiProfile) {
-        context.netPulseDataStore.edit { prefs ->
-            profile.profileName?.let { prefs[Keys.ACTIVE_PROFILE_NAME] = it }
-            profile.selectedDnsId?.let { prefs[Keys.SELECTED_DNS_ID] = it }
-            profile.customDnsIp?.takeIf { DnsPresets.isValidIpv4(it) }?.let {
-                prefs[Keys.CUSTOM_DNS_IP] = it
-            }
-            profile.pingProtocol?.let { prefs[Keys.PING_PROTOCOL] = it.key }
-            profile.maxTempCelsius?.let { prefs[Keys.MAX_TEMP_C] = it.coerceIn(36.0f, 45.0f) }
-            profile.minBatteryPercent?.let { prefs[Keys.MIN_BATTERY_PCT] = it.coerceIn(10, 50) }
-            profile.peakIntervalSec?.let { prefs[Keys.PEAK_INTERVAL_SEC] = it.coerceIn(10, 60) }
-            profile.normalIntervalSec?.let { prefs[Keys.NORMAL_INTERVAL_SEC] = it.coerceIn(20, 120) }
-            profile.wifiRelaxedIntervalSec?.let { prefs[Keys.WIFI_INTERVAL_SEC] = it.coerceIn(20, 180) }
-            profile.preWakeMinutes?.let { prefs[Keys.PRE_WAKE_MINUTES] = it.coerceIn(0, 15) }
-        }
-    }
-
-    suspend fun resetLearningStartTime(nowMillis: Long = System.currentTimeMillis()) {
-        context.netPulseDataStore.edit {
-            it[Keys.FIRST_LAUNCH_TS] = nowMillis
-            it[Keys.ACTIVE_PROFILE_NAME] = "Default Adaptive AI"
         }
     }
 }

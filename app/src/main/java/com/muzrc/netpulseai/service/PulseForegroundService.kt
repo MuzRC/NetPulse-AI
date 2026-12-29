@@ -58,9 +58,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class PulseLiveStatus(
     val isRunning: Boolean = false,
@@ -75,7 +75,6 @@ data class PulseLiveStatus(
     val batteryPercent: Int = 100,
     val isCharging: Boolean = false,
     val nextIntervalSec: Int = 0,
-    val currentBucketScore: Float = 0f,
     val decisionReason: String = "Tap Start to activate NetPulse AI engine.",
     val sessionPingCount: Int = 0,
     val sessionAppBytes: Long = 0L,
@@ -89,7 +88,7 @@ data class PulseLiveStatus(
     val privateDnsWifiFallbackActive: Boolean = false,
     val privateDnsEvent: PrivateDnsEvent = PrivateDnsEvent.IDLE,
     val lastPrivateDnsSwitchMillis: Long = 0L,
-    // Shizuku & Extended WRITE_SECURE_SETTINGS live telemetry (Fasa 3A)
+    // Shizuku & Extended WRITE_SECURE_SETTINGS live telemetry
     val shizukuAvailable: Boolean = false,
     val shizukuPermGranted: Boolean = false,
     val shizukuServiceBound: Boolean = false,
@@ -126,10 +125,11 @@ class PulseForegroundService : Service() {
     private var sessionZombieRecoveries = 0
     private var sessionRadioRecoveries = 0
 
-    // State & accuracy trackers (thermal hysteresis, true incident counting, cycle-normalized learning)
+    // Real-time engine state trackers
     private var previousEngineState: EngineState = EngineState.STOPPED
     private var lastCycleElapsedSec: Int = 30
     private var quietScreenOffStreak: Int = 0
+    private var lastPrunedDateKey: String = ""
 
     // Private DNS runtime trackers (anti-flap cooldown & Wi-Fi port 853 fallback state)
     @Volatile
@@ -155,15 +155,6 @@ class PulseForegroundService : Service() {
     private var appAppliedDataSaver: Boolean = false
     private var origDataSaverState: Boolean? = null
     private var systemPowerTweakActive: Boolean = false
-
-    // Snapshot time buffer (saves I/O by batching daily snapshot flushes)
-    private var pendingActiveSec = 0
-    private var pendingSleepSec = 0
-    private var pendingThermalPauses = 0
-    private var pendingZombieCount = 0
-    private var pendingMaxTempC = 0f
-    private var lastSnapshotFlushMillis = 0L
-    private var currentTrackedDateKey = ""
 
     private val screenAndDozeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -243,7 +234,6 @@ class PulseForegroundService : Service() {
             previousEngineState = EngineState.STOPPED
             lastCycleElapsedSec = 30
             quietScreenOffStreak = 0
-            pendingMaxTempC = 0f
             lastNetworkKind = NetworkKind.NONE
             lastCaptivePortalFlag = false
             isWifiDotFallbackActive = false
@@ -252,7 +242,6 @@ class PulseForegroundService : Service() {
             cachedTelemetry = null
             lastTelemetryFetchMillis = 0L
             serviceScope.launch {
-                prefsRepo.ensureFirstLaunchRecorded()
                 prefsRepo.setServiceEnabled(true)
             }
             startMainEngineLoop()
@@ -265,7 +254,6 @@ class PulseForegroundService : Service() {
         unregisterSystemObservers()
         loopJob?.cancel()
         val locCtx = loc()
-        val flushDate = currentTrackedDateKey
         val shouldRestoreDataSaver = appAppliedDataSaver
         val savedOrigDataSaver = origDataSaverState
         appAppliedDataSaver = false
@@ -283,25 +271,6 @@ class PulseForegroundService : Service() {
                         shouldEnable = false,
                         isCharging = false,
                         prefsRepo = prefsRepo
-                    )
-                }
-            }
-            if (flushDate.isNotBlank() && (pendingActiveSec > 0 || pendingSleepSec > 0 || pendingMaxTempC > 0f)) {
-                val activeMin = (pendingActiveSec / 60).coerceAtLeast(if (pendingActiveSec >= 30) 1 else 0)
-                val sleepMin = (pendingSleepSec / 60).coerceAtLeast(if (pendingSleepSec >= 30) 1 else 0)
-                val thermalInc = pendingThermalPauses
-                val zombieInc = pendingZombieCount
-                val maxTemp = pendingMaxTempC
-                val lastInterval = _liveStatus.value.nextIntervalSec.coerceAtLeast(15)
-                val flushErrFallback = locCtx.getString(R.string.err_flush_snapshot_destroy)
-                runCatching {
-                    flushSnapshotToDb(flushDate, activeMin, sleepMin, thermalInc, zombieInc, lastInterval, maxTemp)
-                }.onFailure { err ->
-                    ErrorLogManager.log(
-                        ErrorCategory.SERVICE,
-                        "PulseForegroundService.onDestroyFlush",
-                        err.localizedMessage ?: flushErrFallback,
-                        err
                     )
                 }
             }
@@ -353,8 +322,6 @@ class PulseForegroundService : Service() {
 
     private fun startMainEngineLoop() {
         loopJob = serviceScope.launch {
-            lastSnapshotFlushMillis = System.currentTimeMillis()
-
             while (isActive) {
                 try {
                     val cycleStartMillis = System.currentTimeMillis()
@@ -362,7 +329,6 @@ class PulseForegroundService : Service() {
                     val settings = prefsRepo.getCurrentSettings()
                     val shizukuStatus = ShizukuBridge.refreshStatus()
 
-                    // First capture quick base snapshot to detect current network type before optional telemetry
                     val prelimSensor = sensorMonitor.captureSnapshot(shizukuTelemetry = null)
                     val telemetry = fetchThrottledSignalTelemetry(
                         settings = settings,
@@ -383,18 +349,7 @@ class PulseForegroundService : Service() {
                     }
 
                     val dao = db.appDao()
-
-                    if (currentTrackedDateKey.isBlank()) {
-                        currentTrackedDateKey = sensor.dateKey
-                    } else if (currentTrackedDateKey != sensor.dateKey) {
-                        flushPendingSnapshotIfNeeded(currentTrackedDateKey, force = true, latestIntervalSec = settings.peakIntervalSec)
-                        currentTrackedDateKey = sensor.dateKey
-                        pendingMaxTempC = 0f
-                    }
-
-                    if (sensor.batteryTempC > pendingMaxTempC) {
-                        pendingMaxTempC = sensor.batteryTempC
-                    }
+                    pruneOldRecordsIfNeeded(sensor.dateKey, cycleStartMillis)
 
                     val safeElapsed = lastCycleElapsedSec.coerceAtLeast(5)
                     val bytesPerSec = sensor.deltaTotalBytes / safeElapsed
@@ -405,16 +360,10 @@ class PulseForegroundService : Service() {
                         0
                     }
 
-                    val currentPattern = dao.getPattern(sensor.dayType, sensor.bucketIndex)
-                    val nextBucket = (sensor.bucketIndex + 1) % 96
-                    val nextPattern = dao.getPattern(sensor.dayType, nextBucket)
-
                     val wasThermalPaused = (previousEngineState == EngineState.THERMAL_PAUSE)
                     val decision = aiEngine.evaluateDecision(
                         sensor = sensor,
                         settings = settings,
-                        currentPattern = currentPattern,
-                        nextPattern = nextPattern,
                         consecutiveTimeouts = consecutiveTimeouts,
                         isCurrentlyThermalPaused = wasThermalPaused,
                         cycleElapsedSec = safeElapsed,
@@ -448,7 +397,6 @@ class PulseForegroundService : Service() {
                         if (result.success) {
                             if (decision.isZombieTrigger) {
                                 sessionZombieRecoveries++
-                                pendingZombieCount++
                             }
                             consecutiveTimeouts = 0
                         } else {
@@ -490,9 +438,6 @@ class PulseForegroundService : Service() {
                             )
                         )
                     } else {
-                        if (decision.state == EngineState.THERMAL_PAUSE && !wasThermalPaused) {
-                            pendingThermalPauses++
-                        }
                         if (decision.state == EngineState.NO_NETWORK) {
                             consecutiveTimeouts = 0
                         }
@@ -519,7 +464,7 @@ class PulseForegroundService : Service() {
                         shizukuReady = shizukuStatus.isReady
                     )
 
-                    // Evaluate optional system Private DNS auto-switch / Wi-Fi port 853 fallback
+                    // Optional system Private DNS auto-switch / Wi-Fi port 853 fallback
                     val privateDnsSnapshot = evaluatePrivateDnsController(
                         sensor = sensor,
                         settings = settings,
@@ -532,15 +477,6 @@ class PulseForegroundService : Service() {
                     )
 
                     previousEngineState = decision.state
-
-                    val updatedPattern = aiEngine.computeUpdatedPattern(
-                        existing = currentPattern,
-                        sensor = sensor,
-                        pingLatencyMs = if (didPing) pingLatency else null,
-                        pingSucceeded = if (didPing) pingSuccess else null,
-                        cycleElapsedSec = safeElapsed
-                    )
-                    dao.upsertPattern(updatedPattern)
 
                     updateDailyTraffic(
                         sensor = sensor,
@@ -568,7 +504,6 @@ class PulseForegroundService : Service() {
                         batteryPercent = sensor.batteryPercent,
                         isCharging = sensor.isCharging,
                         nextIntervalSec = decision.nextDelaySeconds,
-                        currentBucketScore = decision.bucketScore,
                         decisionReason = decision.reason,
                         sessionPingCount = sessionPingCount,
                         sessionAppBytes = sessionAppBytes,
@@ -605,21 +540,6 @@ class PulseForegroundService : Service() {
                         .coerceIn(1, decision.nextDelaySeconds + 5)
                     lastCycleElapsedSec = elapsedSec
 
-                    when (decision.state) {
-                        EngineState.AI_SLEEP,
-                        EngineState.DOZE_SLEEP,
-                        EngineState.BATTERY_ECO,
-                        EngineState.THERMAL_PAUSE,
-                        EngineState.NO_NETWORK -> pendingSleepSec += elapsedSec
-                        else -> pendingActiveSec += elapsedSec
-                    }
-
-                    flushPendingSnapshotIfNeeded(
-                        dateKey = sensor.dateKey,
-                        force = false,
-                        latestIntervalSec = decision.nextDelaySeconds
-                    )
-
                     if (wokeEarly) {
                         delay(1_500L)
                     }
@@ -639,9 +559,22 @@ class PulseForegroundService : Service() {
     }
 
     /**
-     * Fetches GPS-free 4G/5G RSRP or Wi-Fi RSSI/link-speed via Shizuku with strict throttling
-     * (>= 20s when screen on, skipped during deep sleep) to keep CPU & battery overhead near zero.
+     * Lightweight daily DB retention cleanup:
+     * keeps ping_logs <= 7 days and daily_traffic <= 35 days.
      */
+    private suspend fun pruneOldRecordsIfNeeded(currentDateKey: String, nowMillis: Long) {
+        if (currentDateKey == lastPrunedDateKey) return
+        lastPrunedDateKey = currentDateKey
+        runCatching {
+            val dao = db.appDao()
+            val pruneLogsBefore = nowMillis - TimeUnit.DAYS.toMillis(7)
+            dao.pruneOldLogs(pruneLogsBefore)
+            val pruneDateKey = LocalDate.now().minusDays(35)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+            dao.pruneOldTraffic(pruneDateKey)
+        }
+    }
+
     private suspend fun fetchThrottledSignalTelemetry(
         settings: NetPulseSettings,
         networkKind: NetworkKind,
@@ -678,10 +611,6 @@ class PulseForegroundService : Service() {
         return fresh ?: if (sameNet) existing else null
     }
 
-    /**
-     * Escalates stalled Zombie Connections to real radio toggle via Shizuku (svc data / svc wifi)
-     * only when screen is on, timeouts hit >= 4 consecutive failures, and anti-flap cooldown is met.
-     */
     private suspend fun evaluateShizukuRadioRecovery(
         sensor: SensorSnapshot,
         settings: NetPulseSettings,
@@ -709,7 +638,6 @@ class PulseForegroundService : Service() {
         if (res.isSuccess) {
             sessionRadioRecoveries++
             sessionZombieRecoveries++
-            pendingZombieCount++
             consecutiveTimeouts = 0
         } else {
             ErrorLogManager.logDetails(
@@ -721,13 +649,6 @@ class PulseForegroundService : Service() {
         }
     }
 
-    /**
-     * Applies optional WRITE_SECURE_SETTINGS & Shizuku power-saving controls cleanly with automatic restore:
-     * 1. mobile_data_always_on = 0 during Wi-Fi / AI Sleep / Doze (reduces standby 4G modem heat).
-     * 2. wifi_scan_always_enabled = 0 during AI Sleep / Doze / Battery Eco.
-     * 3. low_power = 1 during Thermal Pause or Battery Eco (unplugged only; auto-restored on recovery).
-     * 4. cmd netpolicy restrict-background = true during AI Sleep / Doze / Battery Eco (Shizuku).
-     */
     private suspend fun evaluateExtendedSystemTweaks(
         sensor: SensorSnapshot,
         settings: NetPulseSettings,
@@ -799,14 +720,6 @@ class PulseForegroundService : Service() {
         systemPowerTweakActive = anyPowerTweak
     }
 
-    /**
-     * Full Private DNS controller:
-     * 1. Handles Wi-Fi captive portals immediately ("off" mode).
-     * 2. Detects Wi-Fi networks blocking DoT port 853 and drops to "opportunistic".
-     * 3. Restores preferred DoT hostname when leaving fallback Wi-Fi or after recheck passes.
-     * 4. Switches DoT hostname on failover timeouts with anti-flap cooldown, respecting
-     *    Thermal Pause, Battery Eco, AI Sleep, and Deep Doze.
-     */
     private suspend fun evaluatePrivateDnsController(
         sensor: SensorSnapshot,
         settings: NetPulseSettings,
@@ -1134,68 +1047,6 @@ class PulseForegroundService : Service() {
             updatedAt = sensor.timestampMillis
         )
         dao.upsertTraffic(updated)
-    }
-
-    private suspend fun flushPendingSnapshotIfNeeded(
-        dateKey: String,
-        force: Boolean,
-        latestIntervalSec: Int
-    ) {
-        val now = System.currentTimeMillis()
-        val fiveMinutesMs = 5 * 60 * 1000L
-        if (!force && (now - lastSnapshotFlushMillis) < fiveMinutesMs) {
-            return
-        }
-        val activeMin = pendingActiveSec / 60
-        val sleepMin = pendingSleepSec / 60
-        pendingActiveSec %= 60
-        pendingSleepSec %= 60
-
-        val thermalInc = pendingThermalPauses
-        val zombieInc = pendingZombieCount
-        val maxTemp = pendingMaxTempC
-        pendingThermalPauses = 0
-        pendingZombieCount = 0
-        pendingMaxTempC = 0f
-        lastSnapshotFlushMillis = now
-
-        flushSnapshotToDb(dateKey, activeMin, sleepMin, thermalInc, zombieInc, latestIntervalSec, maxTemp)
-    }
-
-    private suspend fun flushSnapshotToDb(
-        dateKey: String,
-        activeMin: Int,
-        sleepMin: Int,
-        thermalInc: Int,
-        zombieInc: Int,
-        latestIntervalSec: Int,
-        observedMaxTempC: Float = 0f
-    ) {
-        val dao = db.appDao()
-        val zone = ZoneId.systemDefault()
-        val parsed = runCatching {
-            LocalDate.parse(dateKey, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        }.getOrElse { LocalDate.now(zone) }
-        val startMillis = parsed.atStartOfDay(zone).toInstant().toEpochMilli()
-        val endMillis = parsed.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-
-        val logs = dao.getLogsSince(startMillis).filter { it.timestamp < endMillis }
-        val traffic = dao.getTrafficByDate(dateKey)
-        val patterns = dao.getAllPatternsSync()
-
-        aiEngine.refreshDailySnapshot(
-            dao = dao,
-            dateKey = dateKey,
-            logsForDate = logs,
-            trafficForDate = traffic,
-            patterns = patterns,
-            activeMinutesInc = activeMin,
-            sleepMinutesInc = sleepMin,
-            thermalPauseInc = thermalInc,
-            zombieRecoveryInc = zombieInc,
-            latestIntervalSec = latestIntervalSec,
-            observedMaxTempC = observedMaxTempC
-        )
     }
 
     private fun startForegroundSafely(notification: Notification) {

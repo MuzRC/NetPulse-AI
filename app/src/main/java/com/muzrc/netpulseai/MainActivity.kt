@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -45,7 +44,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.muzrc.netpulseai.ui.NetPulseViewModel
 import com.muzrc.netpulseai.ui.screens.DashboardScreen
 import com.muzrc.netpulseai.ui.screens.DataTrafficScreen
-import com.muzrc.netpulseai.ui.screens.PatternScreen
 import com.muzrc.netpulseai.ui.screens.SettingsScreen
 import com.muzrc.netpulseai.ui.theme.NetPulseAiTheme
 import com.muzrc.netpulseai.util.AppLanguage
@@ -110,7 +108,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNavigationIntent(intent: Intent?) {
         val tabIndex = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
-        if (tabIndex in 0..3) {
+        if (tabIndex in 0..2) {
             pendingTabFlow.value = tabIndex
         }
     }
@@ -129,7 +127,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_TAB = "extra_open_tab"
-        const val TAB_SETTINGS = 3
+        const val TAB_SETTINGS = 2
     }
 }
 
@@ -142,14 +140,12 @@ private fun NetPulseMainScaffold(
     onRequestBatteryOptimization: (Intent) -> Unit
 ) {
     val homeLabel = stringResource(R.string.nav_home)
-    val aiPatternsLabel = stringResource(R.string.nav_ai_patterns)
     val dataLabel = stringResource(R.string.nav_data)
     val settingsLabel = stringResource(R.string.nav_settings)
 
-    val tabs = remember(homeLabel, aiPatternsLabel, dataLabel, settingsLabel) {
+    val tabs = remember(homeLabel, dataLabel, settingsLabel) {
         listOf(
             NavTab(homeLabel, Icons.Rounded.Home),
-            NavTab(aiPatternsLabel, Icons.Rounded.AutoAwesome),
             NavTab(dataLabel, Icons.Rounded.DataUsage),
             NavTab(settingsLabel, Icons.Rounded.Settings)
         )
@@ -213,9 +209,8 @@ private fun NetPulseMainScaffold(
                     viewModel = viewModel,
                     onRequestBatteryOptimization = onRequestBatteryOptimization
                 )
-                1 -> PatternScreen(viewModel = viewModel)
-                2 -> DataTrafficScreen(viewModel = viewModel)
-                3 -> SettingsScreen(viewModel = viewModel)
+                1 -> DataTrafficScreen(viewModel = viewModel)
+                2 -> SettingsScreen(viewModel = viewModel)
             }
         }
     }

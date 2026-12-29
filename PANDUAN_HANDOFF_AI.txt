@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-29 (Hotfix ShizukuProvider & ProGuard R8 IPC)
+Kemaskini Terakhir: 2026-12-29 (Pembersihan Penuh: Gugur AI Pattern, AI Tuning & WorkManager)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,60 +24,57 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Hotfix Shizuku]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Pembersihan]
 ├── README.md
 ├── app
-│   ├── build.gradle.kts                                    [DIUBAH - Fasa 3A]
-│   ├── proguard-rules.pro                                  [DIUBAH - Hotfix Shizuku: keep moe.shizuku.**]
+│   ├── build.gradle.kts                                    [DIUBAH - Gugur work-runtime-ktx]
+│   ├── proguard-rules.pro                                  [DIUBAH - Gugur aturan WorkManager]
 │   └── src
 │       └── main
-│           ├── AndroidManifest.xml                         [DIUBAH - Hotfix Shizuku: ShizukuProvider + queries]
+│           ├── AndroidManifest.xml
 │           ├── aidl
 │           │   └── com
 │           │       └── muzrc
 │           │           └── netpulseai
 │           │               └── shizuku
-│           │                   └── IShellUserService.aidl  [DITAMBAH - Fasa 3A]
+│           │                   └── IShellUserService.aidl
 │           ├── java
 │           │   └── com
 │           │       └── muzrc
 │           │           └── netpulseai
-│           │               ├── MainActivity.kt
-│           │               ├── NetPulseApp.kt              [DIUBAH - Fasa 3A]
+│           │               ├── MainActivity.kt             [DIUBAH - 3 Tab: Utama, Data, Tetapan]
+│           │               ├── NetPulseApp.kt              [DIUBAH - Gugur DailyTrainerWorker]
 │           │               ├── ai
-│           │               │   ├── AdaptiveAiEngine.kt
-│           │               │   ├── DailyTrainerWorker.kt
-│           │               │   └── SensorMonitor.kt        [DIUBAH - Fasa 3A]
+│           │               │   ├── AdaptiveAiEngine.kt     [DIUBAH - 100% Adaptif Sensor Masa Nyata]
+│           │               │   └── SensorMonitor.kt        [DIUBAH - Gugur medan bucket/dayType]
 │           │               ├── data
-│           │               │   ├── AppDao.kt
-│           │               │   ├── AppDatabase.kt
-│           │               │   ├── DiagnosticJsonHelper.kt [DIUBAH - Fasa 3A]
+│           │               │   ├── AppDao.kt               [DIUBAH - Kekalkan ping_logs & daily_traffic]
+│           │               │   ├── AppDatabase.kt          [DIUBAH - Room v2 + MIGRATION_1_2 selamat]
 │           │               │   ├── DnsPresets.kt
-│           │               │   ├── Entities.kt
+│           │               │   ├── Entities.kt             [DIUBAH - Gugur UsagePattern & Snapshot]
 │           │               │   ├── ErrorLogManager.kt
-│           │               │   └── UserPreferences.kt      [DIUBAH - Fasa 3A]
+│           │               │   └── UserPreferences.kt      [DIUBAH - Gugur preWake/profile/firstLaunch]
 │           │               ├── network
-│           │               │   ├── AppUpdateManager.kt     [DIUBAH - Fasa 3A]
+│           │               │   ├── AppUpdateManager.kt
 │           │               │   ├── LightweightPinger.kt
 │           │               │   ├── PrivateDnsManager.kt
-│           │               │   └── SystemSettingsManager.kt [DITAMBAH - Fasa 3A]
+│           │               │   └── SystemSettingsManager.kt
 │           │               ├── service
-│           │               │   ├── BootReceiver.kt
+│           │               │   ├── BootReceiver.kt         [DIUBAH - Gugur DailyTrainerWorker]
 │           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 3A]
-│           │               │   └── UpdateDownloadService.kt  [DIUBAH - Fasa 3A]
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Gugur pattern/snapshot + tambah auto-prune]
+│           │               │   └── UpdateDownloadService.kt
 │           │               ├── shizuku
-│           │               │   ├── ShellUserService.kt     [DITAMBAH - Fasa 3A]
-│           │               │   └── ShizukuBridge.kt        [DITAMBAH - Fasa 3A]
+│           │               │   ├── ShellUserService.kt
+│           │               │   └── ShizukuBridge.kt
 │           │               ├── ui
-│           │               │   ├── NetPulseViewModel.kt    [DIUBAH - Fasa 3B]
+│           │               │   ├── NetPulseViewModel.kt    [DIUBAH - Gugur AI Pattern & AI Tuning]
 │           │               │   ├── components
-│           │               │   │   └── CommonWidgets.kt
+│           │               │   │   └── CommonWidgets.kt    [DIUBAH - Gugur PatternHeatmap24h]
 │           │               │   ├── screens
-│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Fasa 3B]
+│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Gugur kad AI Tuning & dialog import]
 │           │               │   │   ├── DataTrafficScreen.kt
-│           │               │   │   ├── PatternScreen.kt
-│           │               │   │   └── SettingsScreen.kt   [DIUBAH - Fasa 3B]
+│           │               │   │   └── SettingsScreen.kt
 │           │               │   └── theme
 │           │               │       ├── Color.kt
 │           │               │       └── Theme.kt
@@ -92,10 +89,10 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
 │               ├── values
-│               │   ├── strings.xml                         [DIUBAH - Fasa 3B]
+│               │   ├── strings.xml                         [DIUBAH - Bersih rentetan EN]
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   ├── strings.xml                         [DIUBAH - Fasa 3B]
+│               │   └── strings.xml                         [DIUBAH - Bersih rentetan MS]
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -106,19 +103,36 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 ├── settings.gradle.kts
 └── version.json
 
-33 directories, 53 files
+33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - HOTFIX SHIZUKU PROVIDER & R8]
+[REKOD PERUBAHAN FAIL - PEMBERSIHAN PENUH AI PATTERN & AI TUNING]
 - DITAMBAH: Tiada.
-- DIUBAH (3 fail):
-  * app/src/main/AndroidManifest.xml (daftar rikka.shizuku.ShizukuProvider dengan authority ${applicationId}.shizuku dan izin INTERACT_ACROSS_USERS_FULL supaya pelayan Shizuku boleh menghantar binder kepada NetPulse AI, serta tambah <queries> untuk moe.shizuku.privileged.api bagi Android 11+).
-  * app/proguard-rules.pro (tambah -keep class moe.shizuku.** { *; } dan -dontwarn moe.shizuku.** supaya kelas IPC pelayan Shizuku tidak digugurkan oleh R8 dalam binaan release).
-  * PANDUAN_HANDOFF_AI.txt (kemaskini rekod hotfix & arahan Termux).
-- DIPADAM: Tiada.
-- SKEMA ROOM DATABASE: Kekal tidak berubah.
+- DIPADAM (3 fail — dipadam melalui git rm dalam arahan Termux):
+  * app/src/main/java/com/muzrc/netpulseai/ai/DailyTrainerWorker.kt
+  * app/src/main/java/com/muzrc/netpulseai/data/DiagnosticJsonHelper.kt
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/PatternScreen.kt
+- DIUBAH (16 fail):
+  * app/build.gradle.kts (buang dependensi androidx.work:work-runtime-ktx).
+  * app/proguard-rules.pro (buang aturan ListenableWorker; kekalkan Room & Shizuku).
+  * app/src/main/java/com/muzrc/netpulseai/NetPulseApp.kt (buang DailyTrainerWorker & firstLaunchTimestamp).
+  * app/src/main/java/com/muzrc/netpulseai/MainActivity.kt (3 tab bersih: Utama, Data, Tetapan; selaraskan TAB_SETTINGS = 2 untuk notifikasi kemas kini).
+  * app/src/main/java/com/muzrc/netpulseai/data/Entities.kt (buang UsagePatternEntity & DailyLearningSnapshotEntity; kekalkan PingLogEntity & DailyTrafficEntity).
+  * app/src/main/java/com/muzrc/netpulseai/data/AppDao.kt (buang kuiri pattern & snapshot).
+  * app/src/main/java/com/muzrc/netpulseai/data/AppDatabase.kt (naik ke Room v2 dengan MIGRATION_1_2 yang membuang 2 jadual lama sambil mengekalkan sejarah ping_logs & daily_traffic).
+  * app/src/main/java/com/muzrc/netpulseai/data/UserPreferences.kt (buang preWakeMinutes, firstLaunchTimestamp, activeProfileName & applyImportedProfile).
+  * app/src/main/java/com/muzrc/netpulseai/ai/SensorMonitor.kt (buang medan bucket/dayType; kekalkan sensor masa nyata & telemetri Shizuku).
+  * app/src/main/java/com/muzrc/netpulseai/ai/AdaptiveAiEngine.kt (ringkas kepada enjin adaptif sensor masa nyata 100% dengan hysteresis haba 1.5C, pemulihan zombie & tidur skrin padam).
+  * app/src/main/java/com/muzrc/netpulseai/service/BootReceiver.kt (buang DailyTrainerWorker.schedule).
+  * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt (buang penulisan pattern/snapshot, tambah auto-prune harian 7h ping / 35h trafik, kekalkan semua ciri Shizuku, Private DNS & WSS).
+  * app/src/main/java/com/muzrc/netpulseai/ui/components/CommonWidgets.kt (buang PatternHeatmap24h & PRE_WAKE).
+  * app/src/main/java/com/muzrc/netpulseai/ui/NetPulseViewModel.kt (buang aliran AI Pattern & fungsi eksport/import JSON).
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/DashboardScreen.kt (buang kad AI Tuning & dialog import JSON).
+  * app/src/main/res/values/strings.xml & values-ms/strings.xml (buang rentetan AI Pattern & AI Tuning; sah untuk AAPT2).
+  * PANDUAN_HANDOFF_AI.txt (kemaskini struktur 50 fail & arahan Termux).
+- SKEMA ROOM DATABASE: Naik ke versi 2 dengan MIGRATION_1_2 selamat (tiada kehilangan data trafik harian).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal utuh: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz + SHA-256, pilihan auto-pasang senyap via Shizuku (ParcelFileDescriptor stream) apabila diaktifkan & Shizuku sedia, serta fallback automatik ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE untuk mengelakkan install freeze.
+- Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal utuh: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz + SHA-256, pilihan auto-pasang senyap via Shizuku (ParcelFileDescriptor stream), serta fallback selamat ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE untuk mengelakkan install freeze. Pintasan notifikasi kemas kini (MainActivity.TAB_SETTINGS = 2) telah diselaraskan dengan susunan 3 tab baharu.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -126,23 +140,19 @@ REKOD STATUS KERJA (PERATURAN #7)
 [SUDAH DILAKSANAKAN]
 - Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
 - Naik taraf Dwibahasa penuh (System / English / Melayu, default English): v1.0.22.
-- Patch Logik Enjin #1 (v1.0.24): Hysteresis haba 1.5C, maxTempC sebenar, thermalPauses, backoff Zombie Recovery, EMA berkadar masa, AI Sleep jadual bergilir & Daily Decay.
-- Patch Pembaikan In-App Updater #1: PackageInstaller.Session, InstallResultReceiver, ACTION_PAUSE_FOR_UPDATE, auto-sambung ACTION_MY_PACKAGE_REPLACED & UX Installing.
-- Patch Pembersihan DNS, Timeout & Susunan Tetapan #1 + Hotfix Escape Build #1.
-- AUTO PRIVATE DNS FASA 1 & FASA 2 + WORKFLOW AUTO-RUN: SIAP & lulus binaan APK di GitHub Actions.
-- SHIZUKU & WRITE_SECURE_SETTINGS PENUH — FASA 1 (3A) & FASA 2 (3B): SIAP & lulus binaan APK di GitHub Actions.
-- HOTFIX SHIZUKU PROVIDER & R8 (SIAP - NetPulse-AI_Hotfix_ShizukuProvider.zip):
-  * Daftar ShizukuProvider & <queries> dalam AndroidManifest.xml + kekalkan moe.shizuku.** dalam proguard-rules.pro supaya binder Shizuku diterima dengan lancar pada binaan release.
+- Patch Logik Enjin #1 (v1.0.24), In-App Updater PackageInstaller.Session, Auto Private DNS Fasa 1 & 2, Workflow Auto-Run.
+- Integrasi Penuh Shizuku (UID 2000) + Kawalan Sistem WRITE_SECURE_SETTINGS (Fasa 3A & 3B) + Hotfix ShizukuProvider & R8.
+- PEMBERSIHAN PENUH AI PATTERN & AI TUNING (SIAP - NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip):
+  * Buang Tab Corak AI (PatternScreen), peta haba 96-blok, DailyTrainerWorker, WorkManager, DiagnosticJsonHelper, kad AI Tuning (eksport/import JSON), dan 2 jadual Room tidak digunakan (MIGRATION_1_2 selamat).
+  * Fokus 100% pada enjin adaptif sensor masa nyata, Auto Private DNS, Shizuku UID 2000, kawalan kuasa WRITE_SECURE_SETTINGS, trafik data, dan kemas kini dalam aplikasi.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Hotfix_ShizukuProvider.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main untuk binaan APK automatik di GitHub Actions.
+- Ekstrak NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip ke ~/NetPulse-AI di Termux, padam 3 fail lama dengan git rm, commit, pull --rebase, dan push ke main.
 
 [DALAM PERANCANGAN]
-- Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi).
-- Buka Tetapan -> Integrasi Shizuku (status bertukar kepada "Sedia / Ready"), tekan "Auto-Izin 1-Klik (WSS + Bateri)".
-- Uji ciri pilihan (Telemetri Isyarat Tanpa GPS, Pemulihan Radio Zombie, Auto-Pasang Senyap, Kawalan Sistem WSS) dan semak laporan JSON diagnostik baharu.
+- Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi) dan sahkan navigasi 3 tab (Utama, Data, Tetapan) serta migrasi pangkalan data berjalan lancar.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (UNZIP + GIT PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN PANTAS TERMUX (UNZIP + GIT RM + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Hotfix_ShizukuProvider.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Hotfix: Daftar ShizukuProvider dalam Manifest & kekalkan moe.shizuku untuk R8") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip -d . && git rm -f --ignore-unmatch app/src/main/java/com/muzrc/netpulseai/ai/DailyTrainerWorker.kt app/src/main/java/com/muzrc/netpulseai/data/DiagnosticJsonHelper.kt app/src/main/java/com/muzrc/netpulseai/ui/screens/PatternScreen.kt && git status && git add -A && (git diff --cached --quiet || git commit -m "Pembersihan penuh: Gugur AI Pattern, AI Tuning & WorkManager (3 tab ringkas)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

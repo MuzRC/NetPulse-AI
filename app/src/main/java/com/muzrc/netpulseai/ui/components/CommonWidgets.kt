@@ -2,7 +2,6 @@ package com.muzrc.netpulseai.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muzrc.netpulseai.ai.EngineState
 import com.muzrc.netpulseai.data.PingLogEntity
-import com.muzrc.netpulseai.data.UsagePatternEntity
 import com.muzrc.netpulseai.ui.theme.StatusActiveGreen
 import com.muzrc.netpulseai.ui.theme.StatusDangerRed
 import com.muzrc.netpulseai.ui.theme.StatusPeakCyan
@@ -54,7 +52,7 @@ fun formatBytesReadable(bytes: Long): String {
 fun engineStateAccentColor(state: EngineState): Color {
     return when (state) {
         EngineState.ACTIVE_PEAK -> StatusPeakCyan
-        EngineState.ACTIVE_NORMAL, EngineState.WIFI_RELAXED, EngineState.PRE_WAKE -> StatusActiveGreen
+        EngineState.ACTIVE_NORMAL, EngineState.WIFI_RELAXED -> StatusActiveGreen
         EngineState.AI_SLEEP, EngineState.DOZE_SLEEP -> StatusSleepIndigo
         EngineState.THERMAL_PAUSE, EngineState.BATTERY_ECO, EngineState.ZOMBIE_RECOVERY -> StatusWarningAmber
         EngineState.NO_NETWORK -> StatusDangerRed
@@ -180,64 +178,6 @@ fun LatencySparkBarChart(
                         cornerRadius = CornerRadius(4f, 4f)
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Peta Haba 24 Jam (24 lajur jam x 4 selang 15 minit = 96 blok masa)
- */
-@Composable
-fun PatternHeatmap24h(
-    patterns: List<UsagePatternEntity>,
-    modifier: Modifier = Modifier
-) {
-    val mapByBucket = patterns.associateBy { it.bucketIndex }
-    val baseEmpty = MaterialTheme.colorScheme.surfaceVariant
-    val activeLow = StatusSleepIndigo
-    val activeMid = StatusPeakCyan
-    val activeHigh = StatusActiveGreen
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        // 4 baris mewakili :00, :15, :30, :45 bagi setiap jam 00..23
-        for (quarter in 0..3) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                for (hour in 0..23) {
-                    val bucketIdx = hour * 4 + quarter
-                    val entry = mapByBucket[bucketIdx]
-                    val cellColor = when {
-                        entry == null || entry.sampleCount == 0 -> baseEmpty
-                        entry.activityScore >= 0.65f -> activeHigh
-                        entry.activityScore >= 0.35f -> activeMid.copy(alpha = 0.85f)
-                        else -> activeLow.copy(alpha = 0.55f)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(cellColor)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf("00:00", "06:00", "12:00", "18:00", "23:45").forEach { lbl ->
-                Text(
-                    text = lbl,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

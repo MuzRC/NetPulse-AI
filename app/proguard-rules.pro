@@ -3,11 +3,6 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
-# Kekalkan WorkManager Worker
--keep public class * extends androidx.work.ListenableWorker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
-
 # Kekalkan kelas model & data aplikasi
 -keep class com.muzrc.netpulseai.data.** { *; }
 -keep class com.muzrc.netpulseai.ai.** { *; }

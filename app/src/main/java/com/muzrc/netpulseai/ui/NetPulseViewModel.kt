@@ -14,20 +14,14 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.muzrc.netpulseai.BuildConfig
 import com.muzrc.netpulseai.NetPulseApp
 import com.muzrc.netpulseai.R
-import com.muzrc.netpulseai.ai.AdaptiveAiEngine
-import com.muzrc.netpulseai.ai.LearningMilestone
-import com.muzrc.netpulseai.ai.LearningReportOutput
 import com.muzrc.netpulseai.ai.NetworkKind
 import com.muzrc.netpulseai.data.AppThemeMode
-import com.muzrc.netpulseai.data.DailyLearningSnapshotEntity
 import com.muzrc.netpulseai.data.DailyTrafficEntity
-import com.muzrc.netpulseai.data.DiagnosticJsonHelper
 import com.muzrc.netpulseai.data.DnsPresets
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogEntry
@@ -35,7 +29,6 @@ import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.NetPulseSettings
 import com.muzrc.netpulseai.data.PingLogEntity
 import com.muzrc.netpulseai.data.PingProtocol
-import com.muzrc.netpulseai.data.UsagePatternEntity
 import com.muzrc.netpulseai.network.DnsBenchmarkResult
 import com.muzrc.netpulseai.network.LightweightPinger
 import com.muzrc.netpulseai.network.PrivateDnsEvent
@@ -52,7 +45,6 @@ import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.shizuku.ShizukuStatus
 import com.muzrc.netpulseai.util.AppLanguage
 import com.muzrc.netpulseai.util.LocaleManager
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,12 +53,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 sealed class UpdateCheckUiState {
     data object Idle : UpdateCheckUiState()
@@ -97,7 +86,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     private val prefsRepo = app.preferencesRepository
     private val updateManager = app.updateManager
     private val systemSettingsManager = app.systemSettingsManager
-    private val aiEngine = AdaptiveAiEngine(app)
     private val pinger = LightweightPinger(app)
     private val privateDnsManager = PrivateDnsManager(app)
 
@@ -112,13 +100,7 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
     val recentLogs: StateFlow<List<PingLogEntity>> = dao.observeRecentLogs(60)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allPatterns: StateFlow<List<UsagePatternEntity>> = dao.observeAllPatterns()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     val trafficHistory: StateFlow<List<DailyTrafficEntity>> = dao.observeTrafficHistory(30)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val snapshots: StateFlow<List<DailyLearningSnapshotEntity>> = dao.observeSnapshots(35)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _permissionState = MutableStateFlow(readPermissionHealthState())
@@ -135,50 +117,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
 
     private val _isShizukuBusy = MutableStateFlow(false)
     val isShizukuBusy: StateFlow<Boolean> = _isShizukuBusy.asStateFlow()
-
-    private val _selectedMilestone = MutableStateFlow(LearningMilestone.HOURS_24)
-    val selectedMilestone: StateFlow<LearningMilestone> = _selectedMilestone.asStateFlow()
-
-    val milestoneReport: StateFlow<LearningReportOutput> = combine(
-        _selectedMilestone,
-        settings,
-        allPatterns,
-        snapshots,
-        recentLogs,
-        trafficHistory,
-        LocaleManager.languageFlow
-    ) { values ->
-        val milestone = values[0] as LearningMilestone
-        val cfg = values[1] as NetPulseSettings
-        @Suppress("UNCHECKED_CAST")
-        val patterns = values[2] as List<UsagePatternEntity>
-        @Suppress("UNCHECKED_CAST")
-        val snaps = values[3] as List<DailyLearningSnapshotEntity>
-        @Suppress("UNCHECKED_CAST")
-        val logs = values[4] as List<PingLogEntity>
-        @Suppress("UNCHECKED_CAST")
-        val traffic = values[5] as List<DailyTrafficEntity>
-
-        aiEngine.generateMilestoneOutput(
-            milestone = milestone,
-            settings = cfg,
-            patterns = patterns,
-            snapshots = snaps,
-            recentLogs24h = logs,
-            trafficHistory = traffic
-        )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        aiEngine.generateMilestoneOutput(
-            milestone = LearningMilestone.HOURS_24,
-            settings = NetPulseSettings(),
-            patterns = emptyList(),
-            snapshots = emptyList(),
-            recentLogs24h = emptyList(),
-            trafficHistory = emptyList()
-        )
-    )
 
     private val _benchmarkResults = MutableStateFlow<List<DnsBenchmarkResult>>(emptyList())
     val benchmarkResults: StateFlow<List<DnsBenchmarkResult>> = _benchmarkResults.asStateFlow()
@@ -742,12 +680,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // --- AI Patterns Tab ---
-
-    fun selectMilestone(milestone: LearningMilestone) {
-        _selectedMilestone.value = milestone
-    }
-
     // --- User Settings ---
 
     fun setAppLanguage(language: AppLanguage) {
@@ -857,128 +789,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // --- Export & Import AI Report (Two-Way Gemini Tuning Loop) ---
-
-    fun copyDiagnosticReportToClipboard() {
-        viewModelScope.launch {
-            val json = generateDiagnosticJson()
-            val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("NetPulse AI Report", json))
-            emitMessage(locString(R.string.msg_report_copied))
-        }
-    }
-
-    fun shareDiagnosticReportFile(onShareIntentReady: (Intent) -> Unit) {
-        viewModelScope.launch {
-            runCatching {
-                val json = generateDiagnosticJson()
-                val file = withContext(Dispatchers.IO) {
-                    DiagnosticJsonHelper.saveDiagnosticReportToCache(app, json)
-                }
-                val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/json"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "NetPulse AI Diagnostic Report v${BuildConfig.VERSION_NAME}")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                onShareIntentReady(
-                    Intent.createChooser(shareIntent, locString(R.string.chooser_share_report))
-                )
-            }.onFailure { err ->
-                ErrorLogManager.log(
-                    ErrorCategory.JSON,
-                    "NetPulseViewModel.shareDiagnosticReportFile",
-                    err.localizedMessage ?: locString(R.string.msg_share_report_err_log),
-                    err
-                )
-                emitMessage(
-                    locString(
-                        R.string.msg_share_report_err,
-                        err.localizedMessage ?: locString(R.string.msg_storage_error)
-                    )
-                )
-            }
-        }
-    }
-
-    fun importTunedProfileJson(rawJson: String, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            val parsed = DiagnosticJsonHelper.parseImportedProfile(rawJson, app)
-            parsed.fold(
-                onSuccess = { profile ->
-                    prefsRepo.applyImportedProfile(profile)
-                    if (profile.bucketOverrides.isNotEmpty()) {
-                        withContext(Dispatchers.IO) {
-                            profile.bucketOverrides.forEach { ov ->
-                                val existing = dao.getPattern(ov.dayType, ov.bucketIndex)
-                                    ?: UsagePatternEntity(
-                                        id = UsagePatternEntity.createId(ov.dayType, ov.bucketIndex),
-                                        dayType = ov.dayType,
-                                        bucketIndex = ov.bucketIndex
-                                    )
-                                dao.upsertPattern(
-                                    existing.copy(
-                                        activityScore = ov.activityScore,
-                                        sampleCount = existing.sampleCount.coerceAtLeast(3),
-                                        lastUpdatedMillis = System.currentTimeMillis()
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    PulseForegroundService.triggerImmediateCycle(app)
-                    val label = profile.profileName ?: locString(R.string.default_custom_ai_profile)
-                    emitMessage(locString(R.string.msg_import_success, label))
-                    onSuccess()
-                },
-                onFailure = { err ->
-                    ErrorLogManager.log(
-                        ErrorCategory.JSON,
-                        "NetPulseViewModel.importTunedProfileJson",
-                        err.localizedMessage ?: locString(R.string.msg_import_failed_log),
-                        err
-                    )
-                    emitMessage(
-                        locString(
-                            R.string.msg_import_failed,
-                            err.localizedMessage ?: locString(R.string.msg_invalid_format)
-                        )
-                    )
-                }
-            )
-        }
-    }
-
-    fun resetAiMemory() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                dao.clearPatterns()
-                dao.clearLogs()
-                dao.clearSnapshots()
-                prefsRepo.resetLearningStartTime()
-            }
-            emitMessage(locString(R.string.msg_ai_memory_reset))
-        }
-    }
-
-    private suspend fun generateDiagnosticJson(): String = withContext(Dispatchers.IO) {
-        val cfg = prefsRepo.getCurrentSettings()
-        val patterns = dao.getAllPatternsSync()
-        val since24h = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(24)
-        val logs24h = dao.getLogsSince(since24h)
-        val traffic = dao.getTrafficHistorySync(30)
-        val snaps = dao.getSnapshotsSync(35)
-        DiagnosticJsonHelper.buildDiagnosticReportJson(
-            settings = cfg,
-            patterns = patterns,
-            recentLogs24h = logs24h,
-            trafficHistory = traffic,
-            snapshots = snaps,
-            recentErrors = ErrorLogManager.getLogs().take(20)
-        )
-    }
-
     // --- Manual App Update & APK Installer (Shizuku Silent + PackageInstaller.Session Fallback) ---
 
     fun checkForAppUpdate() {
@@ -1065,7 +875,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                 }
             )
 
-            // Pause engine cleanly (preserving isServiceEnabled) so OS doesn't hang killing the live service
             val wasRunning = liveStatus.value.isRunning
             if (wasRunning) {
                 PulseForegroundService.pauseForUpdate(app)
@@ -1078,7 +887,6 @@ class NetPulseViewModel(application: Application) : AndroidViewModel(application
                     UpdateDownloadService.clearAfterSuccess()
                     return@launch
                 }
-                // Fall back to standard PackageInstaller.Session if silent install fails
                 if (!updateManager.canRequestPackageInstalls()) {
                     UpdateDownloadService.restoreReadyToInstall(apkFile, resolvedVersion, resolvedSize)
                     emitMessage(locString(R.string.msg_allow_unknown_sources))

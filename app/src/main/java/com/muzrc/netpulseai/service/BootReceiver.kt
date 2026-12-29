@@ -3,7 +3,6 @@ package com.muzrc.netpulseai.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.muzrc.netpulseai.ai.DailyTrainerWorker
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UserPreferencesRepository
@@ -31,10 +30,8 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 LocaleManager.init(appCtx)
                 ErrorLogManager.init(appCtx)
-                DailyTrainerWorker.schedule(appCtx)
 
                 if (isPackageReplaced) {
-                    // Clean up cached update APKs after successful upgrade
                     runCatching {
                         File(appCtx.cacheDir, "updates").listFiles()?.forEach { file ->
                             if (file.isFile) file.delete()

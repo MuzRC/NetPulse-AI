@@ -14,11 +14,9 @@ import androidx.annotation.StringRes
 import com.muzrc.netpulseai.R
 import com.muzrc.netpulseai.data.ErrorCategory
 import com.muzrc.netpulseai.data.ErrorLogManager
-import com.muzrc.netpulseai.data.UsagePatternEntity
 import com.muzrc.netpulseai.shizuku.SignalTelemetry
 import com.muzrc.netpulseai.util.LocaleManager
-import java.time.DayOfWeek
-import java.time.LocalDateTime
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 enum class NetworkKind(
@@ -34,11 +32,6 @@ enum class NetworkKind(
 data class SensorSnapshot(
     val timestampMillis: Long,
     val dateKey: String,
-    val dayOfWeek: Int,
-    val dayType: Int,
-    val bucketIndex: Int,
-    val hourOfDay: Int,
-    val minuteOfHour: Int,
     val isScreenOn: Boolean,
     val isDozeMode: Boolean,
     val networkKind: NetworkKind,
@@ -61,13 +54,12 @@ data class SensorSnapshot(
 }
 
 /**
- * Monitors 6 ultra-lightweight Android hardware sensors without location/GPS permissions:
+ * Monitors real-time lightweight Android hardware sensors without location/GPS permissions:
  * 1. Network type & signal strength (ConnectivityManager + optional Shizuku telemetry)
- * 2. Time context & weekday/weekend (LocalDateTime)
- * 3. Charging status & battery level (BatteryManager)
- * 4. Screen state & Deep Doze (PowerManager)
- * 5. Real-time Rx/Tx traffic delta (TrafficStats)
- * 6. Real-time battery thermal temperature (BatteryManager)
+ * 2. Charging status & battery level (BatteryManager)
+ * 3. Screen state & Deep Doze (PowerManager)
+ * 4. Real-time Rx/Tx traffic delta (TrafficStats)
+ * 5. Real-time battery thermal temperature (BatteryManager)
  */
 class SensorMonitor(private val context: Context) {
 
@@ -93,22 +85,11 @@ class SensorMonitor(private val context: Context) {
 
     fun captureSnapshot(shizukuTelemetry: SignalTelemetry? = null): SensorSnapshot {
         val nowMillis = System.currentTimeMillis()
-        val now = LocalDateTime.now()
-        val dateKey = now.format(dateFormatter)
-        val dow = now.dayOfWeek
-        val isWeekend = (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY)
-        val dayType = if (isWeekend) {
-            UsagePatternEntity.DAY_TYPE_WEEKEND
-        } else {
-            UsagePatternEntity.DAY_TYPE_WEEKDAY
-        }
-        val bucketIndex = ((now.hour * 60 + now.minute) / 15).coerceIn(0, 95)
+        val dateKey = LocalDate.now().format(dateFormatter)
 
-        // Sensor 4: Screen & Doze Mode
         val isScreenOn = runCatching { powerManager.isInteractive }.getOrDefault(false)
         val isDozeMode = runCatching { powerManager.isDeviceIdleMode }.getOrDefault(false)
 
-        // Sensor 1: Network & Signal Strength (enriched by optional Shizuku telemetry)
         val (networkKind, isConnected, rawSignalLevel, rawDbm) = readNetworkState()
         val finalSignalLevel = when {
             shizukuTelemetry != null && shizukuTelemetry.signalLevel in 0..4 -> shizukuTelemetry.signalLevel
@@ -121,10 +102,8 @@ class SensorMonitor(private val context: Context) {
         val finalTechLabel = shizukuTelemetry?.networkTechLabel.orEmpty()
         val finalLinkSpeed = shizukuTelemetry?.wifiLinkSpeedMbps ?: -1
 
-        // Sensor 3 & 6: Battery, Charging & Thermal Temperature
         val (tempC, battPct, isCharging) = readBatteryState()
 
-        // Sensor 5: Actual Traffic Delta (TrafficStats)
         val currentTotalRx = safeStat(TrafficStats.getTotalRxBytes())
         val currentTotalTx = safeStat(TrafficStats.getTotalTxBytes())
         val currentMobileRx = safeStat(TrafficStats.getMobileRxBytes())
@@ -159,11 +138,6 @@ class SensorMonitor(private val context: Context) {
         return SensorSnapshot(
             timestampMillis = nowMillis,
             dateKey = dateKey,
-            dayOfWeek = dow.value,
-            dayType = dayType,
-            bucketIndex = bucketIndex,
-            hourOfDay = now.hour,
-            minuteOfHour = now.minute,
             isScreenOn = isScreenOn,
             isDozeMode = isDozeMode,
             networkKind = networkKind,

@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.res.Configuration
-import com.muzrc.netpulseai.ai.DailyTrainerWorker
 import com.muzrc.netpulseai.data.AppDatabase
 import com.muzrc.netpulseai.data.ErrorLogManager
 import com.muzrc.netpulseai.data.UserPreferencesRepository
@@ -13,14 +12,8 @@ import com.muzrc.netpulseai.network.AppUpdateManager
 import com.muzrc.netpulseai.network.SystemSettingsManager
 import com.muzrc.netpulseai.shizuku.ShizukuBridge
 import com.muzrc.netpulseai.util.LocaleManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class NetPulseApp : Application() {
-
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: AppDatabase by lazy { AppDatabase.getInstance(this) }
     val preferencesRepository: UserPreferencesRepository by lazy { UserPreferencesRepository(this) }
@@ -37,10 +30,6 @@ class NetPulseApp : Application() {
         ErrorLogManager.installCrashHandler(this)
         ShizukuBridge.init(this)
         createNotificationChannels()
-        DailyTrainerWorker.schedule(this)
-        appScope.launch {
-            preferencesRepository.ensureFirstLaunchRecorded()
-        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
