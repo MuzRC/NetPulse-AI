@@ -1034,16 +1034,38 @@ class PulseForegroundService : Service() {
     ) {
         val dao = db.appDao()
         val existing = dao.getTrafficByDate(sensor.dateKey) ?: DailyTrafficEntity(dateKey = sensor.dateKey)
+
+        val newDeviceRx = (existing.deviceRxBytes + sensor.deltaTotalRxBytes).coerceAtLeast(0L)
+        val newDeviceTx = (existing.deviceTxBytes + sensor.deltaTotalTxBytes).coerceAtLeast(0L)
+
+        // Ensure Wi-Fi + Mobile never exceeds Total Device and self-heals any prior phantom mobile spike
+        val safeWifiRx = (existing.wifiRxBytes + sensor.deltaWifiRxBytes).coerceIn(0L, newDeviceRx)
+        val safeWifiTx = (existing.wifiTxBytes + sensor.deltaWifiTxBytes).coerceIn(0L, newDeviceTx)
+
+        val rawMobileRx = (existing.mobileRxBytes + sensor.deltaMobileRxBytes).coerceAtLeast(0L)
+        val rawMobileTx = (existing.mobileTxBytes + sensor.deltaMobileTxBytes).coerceAtLeast(0L)
+
+        val safeMobileRx = if (rawMobileRx + safeWifiRx > newDeviceRx) {
+            (newDeviceRx - safeWifiRx).coerceAtLeast(0L)
+        } else {
+            rawMobileRx
+        }
+        val safeMobileTx = if (rawMobileTx + safeWifiTx > newDeviceTx) {
+            (newDeviceTx - safeWifiTx).coerceAtLeast(0L)
+        } else {
+            rawMobileTx
+        }
+
         val updated = existing.copy(
-            deviceRxBytes = existing.deviceRxBytes + sensor.deltaTotalRxBytes,
-            deviceTxBytes = existing.deviceTxBytes + sensor.deltaTotalTxBytes,
-            appPingRxBytes = existing.appPingRxBytes + pingRxBytes,
-            appPingTxBytes = existing.appPingTxBytes + pingTxBytes,
-            mobileRxBytes = existing.mobileRxBytes + sensor.deltaMobileRxBytes,
-            mobileTxBytes = existing.mobileTxBytes + sensor.deltaMobileTxBytes,
-            wifiRxBytes = existing.wifiRxBytes + sensor.deltaWifiRxBytes,
-            wifiTxBytes = existing.wifiTxBytes + sensor.deltaWifiTxBytes,
-            pingCount = existing.pingCount + pingIncrement,
+            deviceRxBytes = newDeviceRx,
+            deviceTxBytes = newDeviceTx,
+            appPingRxBytes = (existing.appPingRxBytes + pingRxBytes).coerceAtLeast(0L),
+            appPingTxBytes = (existing.appPingTxBytes + pingTxBytes).coerceAtLeast(0L),
+            mobileRxBytes = safeMobileRx,
+            mobileTxBytes = safeMobileTx,
+            wifiRxBytes = safeWifiRx,
+            wifiTxBytes = safeWifiTx,
+            pingCount = (existing.pingCount + pingIncrement).coerceAtLeast(0),
             updatedAt = sensor.timestampMillis
         )
         dao.upsertTraffic(updated)

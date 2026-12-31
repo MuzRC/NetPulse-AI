@@ -6,9 +6,13 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,11 +42,6 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,9 +52,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -66,16 +68,24 @@ import com.muzrc.netpulseai.ai.NetworkKind
 import com.muzrc.netpulseai.data.DnsPresets
 import com.muzrc.netpulseai.network.PrivateDnsManager
 import com.muzrc.netpulseai.ui.NetPulseViewModel
+import com.muzrc.netpulseai.ui.components.GradientActionButton
+import com.muzrc.netpulseai.ui.components.InfoHelpIconButton
 import com.muzrc.netpulseai.ui.components.LatencySparkBarChart
 import com.muzrc.netpulseai.ui.components.MetricMiniCard
+import com.muzrc.netpulseai.ui.components.StatusPillBadge
+import com.muzrc.netpulseai.ui.components.TonalDarkCard
 import com.muzrc.netpulseai.ui.components.engineStateAccentColor
 import com.muzrc.netpulseai.ui.components.formatBytesReadable
+import com.muzrc.netpulseai.ui.theme.AccentElectricCyan
+import com.muzrc.netpulseai.ui.theme.SemanticDangerCoral
+import com.muzrc.netpulseai.ui.theme.SemanticSuccessGreen
 import com.muzrc.netpulseai.ui.theme.StatusActiveGreen
 import com.muzrc.netpulseai.ui.theme.StatusDangerRed
 import com.muzrc.netpulseai.ui.theme.StatusPeakCyan
 import com.muzrc.netpulseai.ui.theme.StatusWarningAmber
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     viewModel: NetPulseViewModel,
@@ -91,7 +101,6 @@ fun DashboardScreen(
     val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
     val isSyncingPrivateDns by viewModel.isSyncingPrivateDns.collectAsStateWithLifecycle()
 
-    // Refresh permissions, Shizuku & Private DNS snapshot whenever user returns to the app screen
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -114,6 +123,7 @@ fun DashboardScreen(
     }
 
     val accent = engineStateAccentColor(status.engineState)
+    val closeLabel = stringResource(R.string.btn_close)
     val dnsLabel = if (status.isRunning) {
         status.dnsDisplayName
     } else {
@@ -125,7 +135,6 @@ fun DashboardScreen(
         status.decisionReason
     }
 
-    // Resolve live system Private DNS state
     val useServicePdns = status.isRunning && status.lastUpdatedMillis > 0L && status.privateDnsMode.isNotBlank()
     val effectivePdnsSupported = if (useServicePdns) status.privateDnsSupported else privateDnsState.isSupported
     val effectivePdnsPerm = if (useServicePdns) status.privateDnsPermGranted else privateDnsState.permissionGranted
@@ -142,368 +151,334 @@ fun DashboardScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Essential Background Permissions Banner
         if (!permissionState.allEssentialGranted) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = StatusWarningAmber.copy(alpha = 0.14f)
-                    )
+                TonalDarkCard(
+                    accentColor = StatusWarningAmber,
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Warning,
-                                contentDescription = null,
-                                tint = StatusWarningAmber,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.perm_banner_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.perm_banner_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        if (!permissionState.notificationsGranted) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Notifications,
-                                    contentDescription = null,
-                                    tint = StatusWarningAmber,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.perm_notif_missing),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(
-                                    onClick = {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        } else {
-                                            runCatching {
-                                                context.startActivity(viewModel.createNotificationSettingsIntent())
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.btn_allow))
-                                }
-                            }
-                        }
-
-                        if (!permissionState.batteryUnrestricted) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BatteryStd,
-                                    contentDescription = null,
-                                    tint = StatusWarningAmber,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.perm_battery_restricted),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(
-                                    onClick = {
-                                        onRequestBatteryOptimization(viewModel.createBatteryOptimizationIntent())
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.btn_allow))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Private DNS Downgrade / Unencrypted Fallback Security Warning Banner
-        if (isPdnsDowngraded) {
-            item {
-                val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = warnColor.copy(alpha = 0.14f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Warning,
-                                contentDescription = null,
-                                tint = warnColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(
-                                        if (isPdnsModeOff) R.string.pdns_warn_off_title
-                                        else R.string.pdns_warn_opportunistic_title
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = warnColor
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (isPdnsModeOff) R.string.pdns_warn_off_desc
-                                        else R.string.pdns_warn_opportunistic_desc
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = { viewModel.syncPrivateDnsNow() },
-                                enabled = !isSyncingPrivateDns
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Sync,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.btn_pdns_retry_dot))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Main Engine Status Card & Start/Stop Button
-        item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(accent)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(status.engineState.labelRes),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
-                            )
-                        }
-                        Text(
-                            text = stringResource(
-                                if (settings.aiAdaptiveEnabled) R.string.badge_ai_adaptive else R.string.badge_manual
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = StatusWarningAmber,
+                            modifier = Modifier.size(20.dp)
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (status.lastLatencyMs >= 0 && status.lastPingSuccess) {
-                                    "${status.lastLatencyMs} ms"
-                                } else {
-                                    "-- ms"
-                                },
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "$dnsLabel • ${status.activeTargetIp}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (settings.autoPrivateDnsEnabled && effectivePdnsSupported && effectivePdnsPerm) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                val strictActive = effectivePdnsMode == PrivateDnsManager.MODE_HOSTNAME &&
-                                    effectivePdnsHost.isNotBlank()
-                                val pdnsTint = when {
-                                    strictActive -> StatusActiveGreen
-                                    isPdnsModeOff -> StatusDangerRed
-                                    else -> StatusWarningAmber
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = if (strictActive) Icons.Rounded.Lock else Icons.Rounded.Warning,
-                                        contentDescription = null,
-                                        tint = pdnsTint,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = when {
-                                            strictActive -> stringResource(R.string.pdns_dash_strict_fmt, effectivePdnsHost)
-                                            isPdnsModeOff -> stringResource(R.string.pdns_dash_off)
-                                            else -> stringResource(R.string.pdns_dash_opportunistic)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = pdnsTint
-                                    )
-                                }
-                            }
-                            if (effectiveShizukuReady || status.systemPowerTweakActive) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (effectiveShizukuReady) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Terminal,
-                                                contentDescription = null,
-                                                tint = StatusPeakCyan,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(3.dp))
-                                            Text(
-                                                text = stringResource(R.string.dash_shizuku_ready),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = StatusPeakCyan
-                                            )
-                                        }
-                                    }
-                                    if (status.systemPowerTweakActive) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Bolt,
-                                                contentDescription = null,
-                                                tint = StatusActiveGreen,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text(
-                                                text = stringResource(R.string.dash_power_tweak_active),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = StatusActiveGreen
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = if (status.isRunning) "${status.nextIntervalSec}s" else "--",
-                                style = MaterialTheme.typography.titleLarge,
+                                text = stringResource(R.string.perm_banner_title),
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = StatusWarningAmber
                             )
                             Text(
-                                text = stringResource(R.string.label_ping_interval),
+                                text = stringResource(R.string.perm_banner_desc),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = reasonText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { viewModel.toggleEngine() },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (status.isRunning) StatusDangerRed else MaterialTheme.colorScheme.primary
-                            )
+                    if (!permissionState.notificationsGranted) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (status.isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                                contentDescription = null
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = null,
+                                tint = StatusWarningAmber,
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.perm_notif_missing),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        runCatching {
+                                            context.startActivity(viewModel.createNotificationSettingsIntent())
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(stringResource(R.string.btn_allow))
+                            }
+                        }
+                    }
+
+                    if (!permissionState.batteryUnrestricted) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BatteryStd,
+                                contentDescription = null,
+                                tint = StatusWarningAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.perm_battery_restricted),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    onRequestBatteryOptimization(viewModel.createBatteryOptimizationIntent())
+                                }
+                            ) {
+                                Text(stringResource(R.string.btn_allow))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Private DNS Downgrade Security Banner
+        if (isPdnsDowngraded) {
+            item {
+                val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
+                TonalDarkCard(
+                    accentColor = warnColor,
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = warnColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(
-                                    if (status.isRunning) R.string.btn_stop_engine else R.string.btn_start_engine
+                                    if (isPdnsModeOff) R.string.pdns_warn_off_title
+                                    else R.string.pdns_warn_opportunistic_title
                                 ),
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = warnColor
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isPdnsModeOff) R.string.pdns_warn_off_desc
+                                    else R.string.pdns_warn_opportunistic_desc
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        FilledTonalButton(
-                            onClick = { viewModel.pingNow() },
-                            modifier = Modifier.height(48.dp),
-                            shape = RoundedCornerShape(14.dp)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { viewModel.syncPrivateDnsNow() },
+                            enabled = !isSyncingPrivateDns
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.cd_ping_now)
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.btn_pdns_retry_dot))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Main Engine Status Card (TonalDarkCard + Pulsing StatusPillBadge + Gradient CTA)
+        item {
+            TonalDarkCard(
+                accentColor = accent,
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatusPillBadge(
+                        text = stringResource(status.engineState.shortLabelRes),
+                        accentColor = accent,
+                        pulsing = status.isRunning
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusPillBadge(
+                            text = stringResource(
+                                if (settings.aiAdaptiveEnabled) R.string.badge_ai_adaptive else R.string.badge_manual
+                            ),
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            pulsing = false
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        InfoHelpIconButton(
+                            title = stringResource(R.string.help_adaptive_ai_title),
+                            description = stringResource(R.string.help_adaptive_ai_desc),
+                            closeLabel = closeLabel
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (status.lastLatencyMs >= 0 && status.lastPingSuccess) {
+                                "${status.lastLatencyMs} ms"
+                            } else {
+                                "-- ms"
+                            },
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$dnsLabel • ${status.activeTargetIp}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = if (status.isRunning) "${status.nextIntervalSec}s" else "--",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = stringResource(R.string.label_ping_interval),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Compact Capability Chips (Private DNS, Shizuku, Power Guard)
+                val showPdnsTag = settings.autoPrivateDnsEnabled && effectivePdnsSupported && effectivePdnsPerm
+                if (showPdnsTag || effectiveShizukuReady || status.systemPowerTweakActive) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (showPdnsTag) {
+                            val strictActive = effectivePdnsMode == PrivateDnsManager.MODE_HOSTNAME &&
+                                effectivePdnsHost.isNotBlank()
+                            val pdnsTint = when {
+                                strictActive -> StatusActiveGreen
+                                isPdnsModeOff -> StatusDangerRed
+                                else -> StatusWarningAmber
+                            }
+                            DashboardMicroChip(
+                                icon = if (strictActive) Icons.Rounded.Lock else Icons.Rounded.Warning,
+                                text = when {
+                                    strictActive -> effectivePdnsHost
+                                    isPdnsModeOff -> stringResource(R.string.pdns_badge_fallback_off)
+                                    else -> stringResource(R.string.pdns_badge_fallback_auto)
+                                },
+                                accentColor = pdnsTint
                             )
                         }
+                        if (effectiveShizukuReady) {
+                            DashboardMicroChip(
+                                icon = Icons.Rounded.Terminal,
+                                text = stringResource(R.string.dash_shizuku_ready),
+                                accentColor = StatusPeakCyan
+                            )
+                        }
+                        if (status.systemPowerTweakActive) {
+                            DashboardMicroChip(
+                                icon = Icons.Rounded.Bolt,
+                                text = stringResource(R.string.dash_power_tweak_active),
+                                accentColor = StatusActiveGreen
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = reasonText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GradientActionButton(
+                        text = stringResource(
+                            if (status.isRunning) R.string.btn_stop_short else R.string.btn_start_short
+                        ),
+                        icon = if (status.isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        onClick = { viewModel.toggleEngine() },
+                        startColor = if (status.isRunning) SemanticDangerCoral else AccentElectricCyan,
+                        endColor = if (status.isRunning) Color(0xFFFF7043) else SemanticSuccessGreen,
+                        contentColor = Color.Black,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { viewModel.pingNow() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.cd_ping_now),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -601,58 +576,133 @@ fun DashboardScreen(
                     stringResource(R.string.sub_zombie_recoveries, status.sessionZombieRecoveries)
                 }
                 MetricMiniCard(
-                    title = stringResource(R.string.card_session_ping_data),
+                    title = stringResource(R.string.card_session_ping_short),
                     value = formatBytesReadable(status.sessionAppBytes),
                     subtitle = sessionSub,
                     icon = Icons.Rounded.Bolt,
                     accentColor = StatusActiveGreen,
+                    helpTitle = stringResource(R.string.help_session_ping_title),
+                    helpText = stringResource(R.string.help_session_ping_desc),
+                    helpCloseLabel = closeLabel,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // Live Latency Spark Bar Chart (Last 28 pings)
+        // Live Latency Spark Bar Chart Card
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            TonalDarkCard(
+                accentColor = null,
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Speed,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.card_recent_latency),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.label_logs_recorded, recentLogs.size),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(R.string.card_recent_latency),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        InfoHelpIconButton(
+                            title = stringResource(R.string.help_latency_title),
+                            description = stringResource(R.string.help_latency_desc),
+                            closeLabel = closeLabel
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    LatencySparkBarChart(logs = recentLogs)
-                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.latency_legend),
+                        text = stringResource(R.string.label_logs_recorded, recentLogs.size),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                LatencySparkBarChart(logs = recentLogs)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendDotItem(color = StatusActiveGreen, label = "≤55ms")
+                    LegendDotItem(color = StatusPeakCyan, label = "≤120ms")
+                    LegendDotItem(color = StatusWarningAmber, label = "≤220ms")
+                    LegendDotItem(color = StatusDangerRed, label = "High")
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DashboardMicroChip(
+    icon: ImageVector,
+    text: String,
+    accentColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(accentColor.copy(alpha = 0.14f))
+            .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(12.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = accentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun LegendDotItem(
+    color: Color,
+    label: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }

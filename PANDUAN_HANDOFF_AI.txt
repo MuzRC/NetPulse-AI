@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2026-12-29 (Pembersihan Penuh: Gugur AI Pattern, AI Tuning & WorkManager)
+Kemaskini Terakhir: 2027-01-01 (SIAP Fasa 3/3: Rombakan Penuh AMOLED Dark Tonal + Bugfix Trafik)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,11 +24,11 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Pembersihan]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Fasa 3]
 ├── README.md
 ├── app
-│   ├── build.gradle.kts                                    [DIUBAH - Gugur work-runtime-ktx]
-│   ├── proguard-rules.pro                                  [DIUBAH - Gugur aturan WorkManager]
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
 │   └── src
 │       └── main
 │           ├── AndroidManifest.xml
@@ -42,42 +42,42 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │   └── com
 │           │       └── muzrc
 │           │           └── netpulseai
-│           │               ├── MainActivity.kt             [DIUBAH - 3 Tab: Utama, Data, Tetapan]
-│           │               ├── NetPulseApp.kt              [DIUBAH - Gugur DailyTrainerWorker]
+│           │               ├── MainActivity.kt             [DIUBAH - Fasa 2: Nav AMOLED + Ikon Kalendar]
+│           │               ├── NetPulseApp.kt
 │           │               ├── ai
-│           │               │   ├── AdaptiveAiEngine.kt     [DIUBAH - 100% Adaptif Sensor Masa Nyata]
-│           │               │   └── SensorMonitor.kt        [DIUBAH - Gugur medan bucket/dayType]
+│           │               │   ├── AdaptiveAiEngine.kt
+│           │               │   └── SensorMonitor.kt        [DIUBAH - Fasa 1: Baiki Bug Trafik]
 │           │               ├── data
-│           │               │   ├── AppDao.kt               [DIUBAH - Kekalkan ping_logs & daily_traffic]
-│           │               │   ├── AppDatabase.kt          [DIUBAH - Room v2 + MIGRATION_1_2 selamat]
+│           │               │   ├── AppDao.kt
+│           │               │   ├── AppDatabase.kt
 │           │               │   ├── DnsPresets.kt
-│           │               │   ├── Entities.kt             [DIUBAH - Gugur UsagePattern & Snapshot]
+│           │               │   ├── Entities.kt
 │           │               │   ├── ErrorLogManager.kt
-│           │               │   └── UserPreferences.kt      [DIUBAH - Gugur preWake/profile/firstLaunch]
+│           │               │   └── UserPreferences.kt
 │           │               ├── network
 │           │               │   ├── AppUpdateManager.kt
 │           │               │   ├── LightweightPinger.kt
 │           │               │   ├── PrivateDnsManager.kt
 │           │               │   └── SystemSettingsManager.kt
 │           │               ├── service
-│           │               │   ├── BootReceiver.kt         [DIUBAH - Gugur DailyTrainerWorker]
+│           │               │   ├── BootReceiver.kt
 │           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt [DIUBAH - Gugur pattern/snapshot + tambah auto-prune]
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 1: Sanitasi Trafik Harian]
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── shizuku
 │           │               │   ├── ShellUserService.kt
 │           │               │   └── ShizukuBridge.kt
 │           │               ├── ui
-│           │               │   ├── NetPulseViewModel.kt    [DIUBAH - Gugur AI Pattern & AI Tuning]
+│           │               │   ├── NetPulseViewModel.kt
 │           │               │   ├── components
-│           │               │   │   └── CommonWidgets.kt    [DIUBAH - Gugur PatternHeatmap24h]
+│           │               │   │   └── CommonWidgets.kt    [DIUBAH - Fasa 1: 7 Komponen AMOLED UI Kit]
 │           │               │   ├── screens
-│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Gugur kad AI Tuning & dialog import]
-│           │               │   │   ├── DataTrafficScreen.kt
-│           │               │   │   └── SettingsScreen.kt
+│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Fasa 2: AMOLED Tonal + ? + Fix Ellipsis]
+│           │               │   │   ├── DataTrafficScreen.kt [DIUBAH - Fasa 2: SegmentedPill + Arkib Kalendar]
+│           │               │   │   └── SettingsScreen.kt   [DIUBAH - Fasa 3: Progressive Disclosure + Stepper]
 │           │               │   └── theme
-│           │               │       ├── Color.kt
-│           │               │       └── Theme.kt
+│           │               │       ├── Color.kt            [DIUBAH - Fasa 1: Palet AMOLED #000000]
+│           │               │       └── Theme.kt            [DIUBAH - Fasa 1: LocalIsDarkTheme + AMOLED]
 │           │               └── util
 │           │                   └── LocaleManager.kt
 │           └── res
@@ -89,10 +89,10 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
 │               ├── values
-│               │   ├── strings.xml                         [DIUBAH - Bersih rentetan EN]
+│               │   ├── strings.xml                         [DIUBAH - Fasa 2: Teks EN Lengkap]
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   └── strings.xml                         [DIUBAH - Bersih rentetan MS]
+│               │   └── strings.xml                         [DIUBAH - Fasa 2: Teks MS Lengkap]
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -105,54 +105,49 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - PEMBERSIHAN PENUH AI PATTERN & AI TUNING]
+[REKOD PERUBAHAN FAIL - FASA 3 (NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip)]
 - DITAMBAH: Tiada.
-- DIPADAM (3 fail — dipadam melalui git rm dalam arahan Termux):
-  * app/src/main/java/com/muzrc/netpulseai/ai/DailyTrainerWorker.kt
-  * app/src/main/java/com/muzrc/netpulseai/data/DiagnosticJsonHelper.kt
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/PatternScreen.kt
-- DIUBAH (16 fail):
-  * app/build.gradle.kts (buang dependensi androidx.work:work-runtime-ktx).
-  * app/proguard-rules.pro (buang aturan ListenableWorker; kekalkan Room & Shizuku).
-  * app/src/main/java/com/muzrc/netpulseai/NetPulseApp.kt (buang DailyTrainerWorker & firstLaunchTimestamp).
-  * app/src/main/java/com/muzrc/netpulseai/MainActivity.kt (3 tab bersih: Utama, Data, Tetapan; selaraskan TAB_SETTINGS = 2 untuk notifikasi kemas kini).
-  * app/src/main/java/com/muzrc/netpulseai/data/Entities.kt (buang UsagePatternEntity & DailyLearningSnapshotEntity; kekalkan PingLogEntity & DailyTrafficEntity).
-  * app/src/main/java/com/muzrc/netpulseai/data/AppDao.kt (buang kuiri pattern & snapshot).
-  * app/src/main/java/com/muzrc/netpulseai/data/AppDatabase.kt (naik ke Room v2 dengan MIGRATION_1_2 yang membuang 2 jadual lama sambil mengekalkan sejarah ping_logs & daily_traffic).
-  * app/src/main/java/com/muzrc/netpulseai/data/UserPreferences.kt (buang preWakeMinutes, firstLaunchTimestamp, activeProfileName & applyImportedProfile).
-  * app/src/main/java/com/muzrc/netpulseai/ai/SensorMonitor.kt (buang medan bucket/dayType; kekalkan sensor masa nyata & telemetri Shizuku).
-  * app/src/main/java/com/muzrc/netpulseai/ai/AdaptiveAiEngine.kt (ringkas kepada enjin adaptif sensor masa nyata 100% dengan hysteresis haba 1.5C, pemulihan zombie & tidur skrin padam).
-  * app/src/main/java/com/muzrc/netpulseai/service/BootReceiver.kt (buang DailyTrainerWorker.schedule).
-  * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt (buang penulisan pattern/snapshot, tambah auto-prune harian 7h ping / 35h trafik, kekalkan semua ciri Shizuku, Private DNS & WSS).
-  * app/src/main/java/com/muzrc/netpulseai/ui/components/CommonWidgets.kt (buang PatternHeatmap24h & PRE_WAKE).
-  * app/src/main/java/com/muzrc/netpulseai/ui/NetPulseViewModel.kt (buang aliran AI Pattern & fungsi eksport/import JSON).
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/DashboardScreen.kt (buang kad AI Tuning & dialog import JSON).
-  * app/src/main/res/values/strings.xml & values-ms/strings.xml (buang rentetan AI Pattern & AI Tuning; sah untuk AAPT2).
-  * PANDUAN_HANDOFF_AI.txt (kemaskini struktur 50 fail & arahan Termux).
-- SKEMA ROOM DATABASE: Naik ke versi 2 dengan MIGRATION_1_2 selamat (tiada kehilangan data trafik harian).
+- DIPADAM: Tiada.
+- DIUBAH (2 fail — tiada fail Fasa 1 & Fasa 2 dijana semula):
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt:
+    - Rombak penuh kepada AMOLED Dark Tonal Minimalism (TonalDarkCard, StatusPillBadge berdenyut, AnimatedVisibility progressive disclosure).
+    - Kad Target DNS, Kawalan WSS, dan ciri Shell Shizuku dilipat rapi dan mengembang licin bila diketik (pendekkan scroll jauh daripada 7 skrin kepada paparan ringkas).
+    - Kad System Private DNS (DoT) meletakkan suis induk sebaris tajuk dan melipat pilihan dalaman secara automatik apabila OFF.
+    - Kad Background & System Permissions auto-lipat menjadi 1 bar status ringkas ('3/4 Sedia' / '4/4 Sedia') apabila kebenaran utama telah lengkap.
+    - Semua slider besar diganti kepada CompactStepperRow (Had Suhu, Had Eco Bateri, Sela Puncak 4G, Bertenang Tukar DoT, Bertenang Reset Radio).
+    - Pilihan Protokol Ping, Tema Paparan, dan Bahasa Aplikasi ditukar kepada SegmentedPillRow.
+    - Baiki butang terpotong ('1-Tap Auto-Grant (W...' -> '1-Tap Auto-Grant' / 'Auto-Izin 1-Klik' 1 baris kemas).
+    - Penerangan teknikal panjang dipindahkan ke ikon '?' terapung (InfoHelpIconButton).
+    - Kekalkan 100% aliran butang Kemaskini Aplikasi Manual (Seksyen 4A) dan naik taraf ErrorLogViewerDialog kepada tema AMOLED bertona.
+  * PANDUAN_HANDOFF_AI.txt (rekod lengkap Fasa 1–3 dan arahan gabung ekstrak + push Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal utuh: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz + SHA-256, pilihan auto-pasang senyap via Shizuku (ParcelFileDescriptor stream), serta fallback selamat ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE untuk mengelakkan install freeze. Pintasan notifikasi kemas kini (MainActivity.TAB_SETTINGS = 2) telah diselaraskan dengan susunan 3 tab baharu.
+- DISAHKAN UTUH SELEPAS ROMBAKAN FASA 3: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A mengekalkan semua 6 keadaan UpdateDownloadState dan 5 keadaan UpdateCheckUiState, termasuk:
+  1. Muat turun latar belakang berterusan walaupun skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK).
+  2. Pengesahan saiz & SHA-256 sebelum pemasangan.
+  3. Pemasangan automatik senyap melalui Shizuku (ParcelFileDescriptor) apabila tersedia, dan fallback selamat kepada PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + butang buka semula pemasang (reopenInstallerFromStuckState) untuk mengelakkan install freeze.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
 ================================================================================
 [SUDAH DILAKSANAKAN]
-- Clone repo MuzRC/NetPulse-AI ke Termux dan hasilkan struktur_tree.txt.
-- Naik taraf Dwibahasa penuh (System / English / Melayu, default English): v1.0.22.
-- Patch Logik Enjin #1 (v1.0.24), In-App Updater PackageInstaller.Session, Auto Private DNS Fasa 1 & 2, Workflow Auto-Run.
-- Integrasi Penuh Shizuku (UID 2000) + Kawalan Sistem WRITE_SECURE_SETTINGS (Fasa 3A & 3B) + Hotfix ShizukuProvider & R8.
-- PEMBERSIHAN PENUH AI PATTERN & AI TUNING (SIAP - NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip):
-  * Buang Tab Corak AI (PatternScreen), peta haba 96-blok, DailyTrainerWorker, WorkManager, DiagnosticJsonHelper, kad AI Tuning (eksport/import JSON), dan 2 jadual Room tidak digunakan (MIGRATION_1_2 selamat).
-  * Fokus 100% pada enjin adaptif sensor masa nyata, Auto Private DNS, Shizuku UID 2000, kawalan kuasa WRITE_SECURE_SETTINGS, trafik data, dan kemas kini dalam aplikasi.
+- Pembersihan Penuh AI Pattern & AI Tuning (3 tab: Utama, Data, Tetapan; Room v2 MIGRATION_1_2).
+- FASA 1/3 (SIAP - NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip):
+  * Baiki bug kiraan Mobile Data melebihi Total Device (SensorMonitor.kt & PulseForegroundService.kt).
+  * Palet True Black AMOLED (#000000) & 7 komponen UI Kit universal (Color.kt, Theme.kt, CommonWidgets.kt).
+- FASA 2/3 (SIAP - NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip):
+  * Dwibahasa strings.xml (EN & MS) lengkap 445 kunci sepadan.
+  * Naik taraf MainActivity.kt (bar navigasi Electric Cyan + ikon kalendar arkib), DashboardScreen.kt, dan DataTrafficScreen.kt (Arkib Kalendar & baiki teks terpotong).
+- FASA 3/3 (SIAP - NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip):
+  * Rombak penuh SettingsScreen.kt dengan progressive disclosure, auto-lipat kebenaran, CompactStepperRow, SegmentedPillRow, ikon '?' terapung, dan semakan utuh kemas kini manual.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip ke ~/NetPulse-AI di Termux, padam 3 fail lama dengan git rm, commit, pull --rebase, dan push ke main.
+- Ekstrak ketiga-tiga fail ZIP (Fasa 1, Fasa 2, Fasa 3) mengikut urutan ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK release baharu.
 
 [DALAM PERANCANGAN]
-- Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi) dan sahkan navigasi 3 tab (Utama, Data, Tetapan) serta migrasi pangkalan data berjalan lancar.
+- Pasang APK release baharu hasil binaan GitHub Actions (atau melalui butang kemas kini manual dalam aplikasi), sahkan paparan AMOLED Dark Tonal pada semua 3 tab, semak Arkib Kalendar di tab Data, dan sahkan angka Mobile Data + Wi-Fi == Total Device kembali konsisten.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (UNZIP + GIT RM + PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN PANTAS TERMUX (EKSTRAK FASA 1 + 2 + 3 SEKALI GUS + PULL, REBASE & PUSH)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Cleanup_RemoveAiPatternTuning.zip -d . && git rm -f --ignore-unmatch app/src/main/java/com/muzrc/netpulseai/ai/DailyTrainerWorker.kt app/src/main/java/com/muzrc/netpulseai/data/DiagnosticJsonHelper.kt app/src/main/java/com/muzrc/netpulseai/ui/screens/PatternScreen.kt && git status && git add -A && (git diff --cached --quiet || git commit -m "Pembersihan penuh: Gugur AI Pattern, AI Tuning & WorkManager (3 tab ringkas)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Rombakan AMOLED Dark Tonal Minimalism (Fasa 1-3) & baiki bug kiraan data mobile") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

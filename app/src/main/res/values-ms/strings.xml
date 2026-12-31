@@ -178,7 +178,7 @@
     <string name="msg_service_error">Ralat servis</string>
     <string name="msg_apk_not_found_log">Fail APK yang disahkan tidak ditemui dalam cache</string>
     <string name="msg_apk_not_found">Fail APK tidak ditemui dalam cache. Sila muat turun semula.</string>
-    <string name="msg_allow_unknown_sources">Sila benarkan \'Pasang apl tidak diketahui\' untuk NetPulse AI terlebih dahulu.</string>
+    <string name="msg_allow_unknown_sources">Sila benarkan 'Pasang apl tidak diketahui' untuk NetPulse AI terlebih dahulu.</string>
     <string name="msg_open_installer_failed">Gagal membuka pemasang APK sistem.</string>
     <string name="msg_language_updated">Bahasa dikemaskini.</string>
 
@@ -311,9 +311,11 @@
 
     <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
     <string name="about_developer">Dibangunkan oleh Musa Bin Sarudin (%1$s)</string>
+
     <!-- Teks Tampalan Logik Enjin -->
     <string name="decision_thermal_cooldown">Menyejukkan peranti (%1$.1f°C). Ping disambung pada %2$.1f°C untuk lindungi bateri.</string>
     <string name="decision_ai_sleep_idle">Skrin padam tanpa trafik aktif. Mod Tidur AI diaktifkan untuk jimat bateri.</string>
+
     <!-- Teks Pemasang Sesi Kemaskini -->
     <string name="update_installing_fmt">Menyediakan &amp; memasang v%1$s…</string>
     <string name="update_installing_hint">Enjin dijeda sementara. Tekan Kemaskini pada tetingkap sistem apabila muncul.</string>
@@ -446,4 +448,59 @@
     <string name="msg_wss_perm_required">Beri izin WRITE_SECURE_SETTINGS dahulu (melalui Auto-Izin Shizuku atau ADB).</string>
     <string name="msg_wss_restored_ok">Semua tetapan sistem asal berjaya dipulihkan.</string>
     <string name="msg_wss_restored_fail">Gagal memulihkan satu atau lebih tetapan sistem.</string>
+
+    <!-- Teks UI AMOLED Dark Tonal Minimalism (Fasa 2 & 3) -->
+    <string name="card_session_ping_short">Ping Sesi</string>
+    <string name="btn_start_short">Mula Enjin</string>
+    <string name="btn_stop_short">Henti Enjin</string>
+    <string name="help_adaptive_ai_title">Enjin AI Adaptif</string>
+    <string name="help_adaptive_ai_desc">Melaraskan sela ping keep-alive secara automatik mengikut suhu bateri, paras bateri, status skrin, dan jenis rangkaian—tidur automatik apabila melahu untuk jimat bateri.</string>
+    <string name="help_session_ping_title">Ping Sesi &amp; Pemulihan</string>
+    <string name="help_session_ping_desc">Jumlah bait ping UDP/TCP ringan sejak enjin dimulakan. Beku mengira denyutan pemulihan lembut; Radio mengira reset penuh data/Wi-Fi melalui Shizuku.</string>
+    <string name="help_latency_title">Panduan Warna Latency</string>
+    <string name="help_latency_desc">Hijau ≤55ms (Cemerlang) • Sian ≤120ms (Baik) • Kuning ≤220ms (Sederhana) • Merah &gt;220ms atau Timeout (Sesak atau beku).</string>
+    <string name="latency_legend_compact">≤55ms • ≤120ms • ≤220ms • Tinggi/Timeout</string>
+    <string name="help_quota_title">Kecekapan Keep-Alive</string>
+    <string name="help_quota_desc">Setiap paket UDP ringan hanya ~90 bait—amat kecil berbanding trafik harian peranti sambil memastikan modem 4G/5G sentiasa responsif.</string>
+    <string name="cd_open_archive">Arkib Sejarah Harian</string>
+    <string name="archive_card_title">Arkib Sejarah Harian</string>
+    <string name="archive_card_sub_fmt">%1$d hari direkod • Ketik ikon kalendar untuk semak</string>
+    <string name="archive_dialog_title">Sejarah Harian (%1$d hari)</string>
+    <string name="archive_today_tag">Hari Ini</string>
+    <string name="archive_filter_all">Semua</string>
+    <string name="archive_filter_7d">7 Hari</string>
+    <string name="archive_filter_30d">30 Hari</string>
+    <string name="archive_mobile_short">Mudah Alih</string>
+    <string name="archive_wifi_short">Wi-Fi</string>
+    <string name="traffic_session_compact_fmt">Sesi aktif: %1$s (%2$d ping)</string>
+
+    <string name="btn_test_dns_short">Uji Semua DNS</string>
+    <string name="btn_shizuku_grant_1tap">Auto-Izin 1-Klik</string>
+    <string name="btn_check_update_short">Semak Kemaskini</string>
+    <string name="btn_download_short">Muat Turun v%1$s</string>
+    <string name="btn_install_short">Pasang Sekarang</string>
+    <string name="btn_app_info_short">Info Apl &amp; Auto-Launch</string>
+    <string name="btn_restore_short">Pulih Asal</string>
+    <string name="btn_reset_radio_short">Uji Reset Radio</string>
+    <string name="perm_summary_badge_fmt">%1$d/%2$d Sedia</string>
+    <string name="perm_tap_expand">Ketik untuk semak kebenaran sistem</string>
+    <string name="stepper_max_temp">Had Suhu</string>
+    <string name="stepper_min_battery">Had Eco Bateri</string>
+    <string name="stepper_peak_interval">Sela Puncak (4G)</string>
+    <string name="stepper_pdns_cooldown">Bertenang Tukar</string>
+    <string name="stepper_radio_cooldown">Bertenang Reset</string>
+    <string name="help_dns_title">Pelayan DNS Sasaran</string>
+    <string name="help_dns_desc">Digunakan sebagai sasaran ping keep-alive. Apabila Auto Private DNS aktif, pelayan pilihan anda turut memandu auto-tukar hos DoT.</string>
+    <string name="help_pdns_title">Private DNS Sistem (DoT)</string>
+    <string name="help_pdns_desc">Menggunakan WRITE_SECURE_SETTINGS (tanpa VPN) untuk menguji port TLS 853 dan auto-tukar hos DoT semasa failover. Fallback Wi-Fi turun ke Auto/Mati pada Wi-Fi yang menyekat DoT.</string>
+    <string name="help_wss_title">Kawalan Sistem Tambahan (WSS)</string>
+    <string name="help_wss_desc">Menulis terus melalui WRITE_SECURE_SETTINGS (kekal 24/7 selepas reboot tanpa Shizuku): henti siaga 4G semasa Wi-Fi/tidur, henti imbasan Wi-Fi latar belakang semasa tidur, dan aktifkan Penjimat Bateri ketika panas/bateri rendah.</string>
+    <string name="help_guard_title">Pelindung Haba, Bateri &amp; AI</string>
+    <string name="help_guard_desc">Menjeda ping secara automatik apabila suhu bateri melebihi Had Suhu (dengan hysteresis penyejukan 1.5°C) atau bateri bawah had Eco semasa tidak dicas.</string>
+    <string name="help_shizuku_title">Shizuku Shell (UID 2000)</string>
+    <string name="help_shizuku_desc">Jambatan shell pilihan untuk auto-izin 1-klik WSS &amp; bateri, pulih radio sebenar (svc data/wifi) selepas 4+ timeout, pasang kemaskini APK senyap, telemetri dBm tanpa GPS, dan Data Saver semasa Tidur AI.</string>
+    <string name="help_protocol_title">Protokol Paket Ping</string>
+    <string name="help_protocol_desc">UDP Ringan (~90B) paling jimat data &amp; bateri. Tukar ke TCP Port 53 jika telco atau router Wi-Fi menyekat paket UDP.</string>
+    <string name="wss_active_count_fmt">%1$d/3 Aktif</string>
+    <string name="shizuku_active_count_fmt">%1$d/4 Aktif</string>
 </resources>

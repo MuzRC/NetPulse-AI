@@ -58,7 +58,7 @@ data class SensorSnapshot(
  * 1. Network type & signal strength (ConnectivityManager + optional Shizuku telemetry)
  * 2. Charging status & battery level (BatteryManager)
  * 3. Screen state & Deep Doze (PowerManager)
- * 4. Real-time Rx/Tx traffic delta (TrafficStats)
+ * 4. Real-time Rx/Tx traffic delta (TrafficStats with anti-spike & modem-sleep guards)
  * 5. Real-time battery thermal temperature (BatteryManager)
  */
 class SensorMonitor(private val context: Context) {
@@ -69,17 +69,23 @@ class SensorMonitor(private val context: Context) {
         context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-    private var lastTotalRx: Long = -1L
-    private var lastTotalTx: Long = -1L
-    private var lastMobileRx: Long = -1L
-    private var lastMobileTx: Long = -1L
+    private var lastTotalRx: Long = UNSET_COUNTER
+    private var lastTotalTx: Long = UNSET_COUNTER
+    private var lastMobileRx: Long = UNSET_COUNTER
+    private var lastMobileTx: Long = UNSET_COUNTER
     private var initializedTraffic = false
 
     fun resetTrafficBaseline() {
-        lastTotalRx = safeStat(TrafficStats.getTotalRxBytes())
-        lastTotalTx = safeStat(TrafficStats.getTotalTxBytes())
-        lastMobileRx = safeStat(TrafficStats.getMobileRxBytes())
-        lastMobileTx = safeStat(TrafficStats.getMobileTxBytes())
+        val totalRx = readValidCounter(TrafficStats.getTotalRxBytes())
+        val totalTx = readValidCounter(TrafficStats.getTotalTxBytes())
+        val mobileRx = readValidCounter(TrafficStats.getMobileRxBytes())
+        val mobileTx = readValidCounter(TrafficStats.getMobileTxBytes())
+
+        lastTotalRx = if (totalRx > 0L) totalRx else UNSET_COUNTER
+        lastTotalTx = if (totalTx > 0L) totalTx else UNSET_COUNTER
+        // Keep mobile baseline UNSET if cellular interface is asleep (0) so waking up never creates a boot-counter spike
+        lastMobileRx = if (mobileRx > 0L) mobileRx else UNSET_COUNTER
+        lastMobileTx = if (mobileTx > 0L) mobileTx else UNSET_COUNTER
         initializedTraffic = true
     }
 
@@ -104,10 +110,10 @@ class SensorMonitor(private val context: Context) {
 
         val (tempC, battPct, isCharging) = readBatteryState()
 
-        val currentTotalRx = safeStat(TrafficStats.getTotalRxBytes())
-        val currentTotalTx = safeStat(TrafficStats.getTotalTxBytes())
-        val currentMobileRx = safeStat(TrafficStats.getMobileRxBytes())
-        val currentMobileTx = safeStat(TrafficStats.getMobileTxBytes())
+        val currentTotalRx = readValidCounter(TrafficStats.getTotalRxBytes())
+        val currentTotalTx = readValidCounter(TrafficStats.getTotalTxBytes())
+        val currentMobileRx = readValidCounter(TrafficStats.getMobileRxBytes())
+        val currentMobileTx = readValidCounter(TrafficStats.getMobileTxBytes())
 
         var dTotalRx = 0L
         var dTotalTx = 0L
@@ -115,23 +121,42 @@ class SensorMonitor(private val context: Context) {
         var dMobileTx = 0L
 
         if (!initializedTraffic) {
-            lastTotalRx = currentTotalRx
-            lastTotalTx = currentTotalTx
-            lastMobileRx = currentMobileRx
-            lastMobileTx = currentMobileTx
+            lastTotalRx = if (currentTotalRx > 0L) currentTotalRx else UNSET_COUNTER
+            lastTotalTx = if (currentTotalTx > 0L) currentTotalTx else UNSET_COUNTER
+            lastMobileRx = if (currentMobileRx > 0L) currentMobileRx else UNSET_COUNTER
+            lastMobileTx = if (currentMobileTx > 0L) currentMobileTx else UNSET_COUNTER
             initializedTraffic = true
         } else {
-            dTotalRx = computePositiveDelta(lastTotalRx, currentTotalRx)
-            dTotalTx = computePositiveDelta(lastTotalTx, currentTotalTx)
-            dMobileRx = computePositiveDelta(lastMobileRx, currentMobileRx)
-            dMobileTx = computePositiveDelta(lastMobileTx, currentMobileTx)
+            val totalRxStep = advanceCounter(lastTotalRx, currentTotalRx)
+            lastTotalRx = totalRxStep.first
+            dTotalRx = totalRxStep.second
 
-            lastTotalRx = currentTotalRx
-            lastTotalTx = currentTotalTx
-            lastMobileRx = currentMobileRx
-            lastMobileTx = currentMobileTx
+            val totalTxStep = advanceCounter(lastTotalTx, currentTotalTx)
+            lastTotalTx = totalTxStep.first
+            dTotalTx = totalTxStep.second
+
+            val mobileRxStep = advanceMobileCounter(
+                previous = lastMobileRx,
+                current = currentMobileRx,
+                totalDelta = dTotalRx,
+                activeKind = networkKind
+            )
+            lastMobileRx = mobileRxStep.first
+            dMobileRx = mobileRxStep.second
+
+            val mobileTxStep = advanceMobileCounter(
+                previous = lastMobileTx,
+                current = currentMobileTx,
+                totalDelta = dTotalTx,
+                activeKind = networkKind
+            )
+            lastMobileTx = mobileTxStep.first
+            dMobileTx = mobileTxStep.second
         }
 
+        // Strict invariant: Mobile + Wi-Fi always equals Total Device delta
+        dMobileRx = dMobileRx.coerceIn(0L, dTotalRx)
+        dMobileTx = dMobileTx.coerceIn(0L, dTotalTx)
         val dWifiRx = (dTotalRx - dMobileRx).coerceAtLeast(0L)
         val dWifiTx = (dTotalTx - dMobileTx).coerceAtLeast(0L)
 
@@ -160,8 +185,8 @@ class SensorMonitor(private val context: Context) {
 
     fun getCurrentAppUidTotalBytes(): Pair<Long, Long> {
         val uid = Process.myUid()
-        val rx = safeStat(TrafficStats.getUidRxBytes(uid))
-        val tx = safeStat(TrafficStats.getUidTxBytes(uid))
+        val rx = readValidCounter(TrafficStats.getUidRxBytes(uid)).coerceAtLeast(0L)
+        val tx = readValidCounter(TrafficStats.getUidTxBytes(uid)).coerceAtLeast(0L)
         return rx to tx
     }
 
@@ -265,13 +290,69 @@ class SensorMonitor(private val context: Context) {
         }
     }
 
-    private fun safeStat(raw: Long): Long {
-        return if (raw == TrafficStats.UNSUPPORTED.toLong() || raw < 0L) 0L else raw
+    private fun readValidCounter(raw: Long): Long {
+        return if (raw == TrafficStats.UNSUPPORTED.toLong() || raw < 0L) UNSET_COUNTER else raw
     }
 
-    private fun computePositiveDelta(previous: Long, current: Long): Long {
-        if (current < previous) return 0L
+    /**
+     * Advances a cumulative TrafficStats counter safely without resetting baseline on transient 0/UNSUPPORTED.
+     */
+    private fun advanceCounter(previous: Long, current: Long): Pair<Long, Long> {
+        if (current < 0L) return previous to 0L
+        if (current == 0L && previous > 0L) return previous to 0L
+        if (previous < 0L) {
+            return (if (current > 0L) current else UNSET_COUNTER) to 0L
+        }
+        if (current < previous) {
+            // Real interface reset/reboot: adopt new positive counter without spike
+            return current to 0L
+        }
         val diff = current - previous
-        return if (diff > 500_000_000L) 0L else diff
+        val safeDiff = if (diff > MAX_CYCLE_DELTA_BYTES) 0L else diff
+        return current to safeDiff
+    }
+
+    /**
+     * Advances mobile counter while guarding against 4G standby sleep/wake jumps
+     * (e.g. mobile_data_always_on = 0 or Shizuku radio reset).
+     */
+    private fun advanceMobileCounter(
+        previous: Long,
+        current: Long,
+        totalDelta: Long,
+        activeKind: NetworkKind
+    ): Pair<Long, Long> {
+        if (current < 0L) {
+            // Counter unsupported: if actively on cellular, attribute totalDelta to mobile
+            val fallbackDelta = if (activeKind == NetworkKind.MOBILE) totalDelta else 0L
+            return previous to fallbackDelta
+        }
+        if (current == 0L && previous > 0L) {
+            // Cellular interface temporarily asleep/paused: preserve last valid baseline
+            val fallbackDelta = if (activeKind == NetworkKind.MOBILE) totalDelta else 0L
+            return previous to fallbackDelta
+        }
+        if (previous < 0L) {
+            // First non-zero mobile counter reading since service start: adopt as baseline, never count cumulative boot bytes
+            val newBaseline = if (current > 0L) current else UNSET_COUNTER
+            val initialDelta = if (activeKind == NetworkKind.MOBILE) totalDelta else 0L
+            return newBaseline to initialDelta
+        }
+        if (current < previous) {
+            val resetDelta = if (activeKind == NetworkKind.MOBILE) totalDelta else 0L
+            return current to resetDelta
+        }
+        val diff = current - previous
+        val safeDiff = when {
+            diff > MAX_CYCLE_DELTA_BYTES -> if (activeKind == NetworkKind.MOBILE) totalDelta else 0L
+            diff > totalDelta -> totalDelta
+            else -> diff
+        }
+        return current to safeDiff
+    }
+
+    companion object {
+        private const val UNSET_COUNTER = -1L
+        private const val MAX_CYCLE_DELTA_BYTES = 500_000_000L
     }
 }

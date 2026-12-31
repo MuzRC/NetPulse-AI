@@ -178,13 +178,13 @@
     <string name="msg_service_error">Service error</string>
     <string name="msg_apk_not_found_log">Verified APK file not found in cache</string>
     <string name="msg_apk_not_found">APK file not found in cache. Please download again.</string>
-    <string name="msg_allow_unknown_sources">Please allow \'Install unknown apps\' for NetPulse AI first.</string>
+    <string name="msg_allow_unknown_sources">Please allow 'Install unknown apps' for NetPulse AI first.</string>
     <string name="msg_open_installer_failed">Failed to open system APK installer.</string>
     <string name="msg_language_updated">Language updated.</string>
 
     <!-- Dashboard Screen -->
     <string name="perm_banner_title">Complete Background Permissions</string>
-    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren\'t killed by the system.</string>
+    <string name="perm_banner_desc">So AI service, status notifications, and update downloads aren't killed by the system.</string>
     <string name="perm_notif_missing">Notifications not allowed yet</string>
     <string name="perm_battery_restricted">Battery optimization still restricts app</string>
     <string name="btn_allow">Allow</string>
@@ -210,7 +210,7 @@
 
     <!-- Data Traffic Screen -->
     <string name="traffic_title">Data Usage &amp; Traffic Sensor</string>
-    <string name="traffic_subtitle">Transparent comparison between total device traffic and NetPulse AI\'s own keep-alive ping data.</string>
+    <string name="traffic_subtitle">Transparent comparison between total device traffic and NetPulse AI's own keep-alive ping data.</string>
     <string name="range_today">Today</string>
     <string name="range_7d">7 Days</string>
     <string name="range_30d">30 Days</string>
@@ -240,14 +240,14 @@
     <string name="settings_theme_title">Display Theme</string>
     <string name="settings_perm_title">Background &amp; System Permissions</string>
     <string name="settings_perm_all_ok">All essential permissions are granted.</string>
-    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn\'t stopped by the system.</string>
+    <string name="settings_perm_needed">Keep all enabled so 24/7 service isn't stopped by the system.</string>
     <string name="perm_notif_title">Status &amp; Update Notifications</string>
     <string name="perm_notif_granted_sub">Allowed — engine status &amp; download progress are shown.</string>
     <string name="perm_notif_denied_sub">Not allowed — required for background service &amp; APK alerts.</string>
     <string name="btn_settings">Settings</string>
     <string name="perm_battery_title">Ignore Battery Optimization</string>
     <string name="perm_battery_granted_sub">Unrestricted — engine stays stable when screen is off.</string>
-    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn\'t kill the service.</string>
+    <string name="perm_battery_denied_sub">Restricted — allow so Android doesn't kill the service.</string>
     <string name="btn_check">Check</string>
     <string name="perm_install_title">Install APK Updates</string>
     <string name="perm_install_granted_sub">Allowed — GitHub updates can be installed directly.</string>
@@ -311,9 +311,11 @@
 
     <string name="about_tagline">Smart Adaptive Keep-Alive &amp; Latency Guard</string>
     <string name="about_developer">Developed by Musa Bin Sarudin (%1$s)</string>
+
     <!-- Engine Logic Patch Strings -->
     <string name="decision_thermal_cooldown">Cooling down (%1$.1f°C). Pinging resumes at %2$.1f°C to protect battery.</string>
     <string name="decision_ai_sleep_idle">Screen off with idle traffic. AI Sleep active to save battery.</string>
+
     <!-- Updater Session Installer Strings -->
     <string name="update_installing_fmt">Preparing &amp; installing v%1$s…</string>
     <string name="update_installing_hint">Engine paused safely. Tap Update on the system prompt when shown.</string>
@@ -426,7 +428,7 @@
 
     <string name="dash_shizuku_ready">Shizuku Ready</string>
     <string name="dash_power_tweak_active">Power Guard Active</string>
-    <string name="sub_signal_dbm_bars">%1$d dBm • %2$d/4 bars</string>
+    <string name="sub_signal_dbm_bars">%1$d dBm • %2$d/4 bar</string>
     <string name="sub_signal_dbm_only">%1$d dBm</string>
     <string name="sub_wifi_dbm_speed">%1$d dBm • %2$d Mbps</string>
     <string name="sub_zombie_and_radio">Stall: %1$dx • Radio: %2$dx</string>
@@ -446,4 +448,59 @@
     <string name="msg_wss_perm_required">Grant WRITE_SECURE_SETTINGS first (via 1-Tap Shizuku or ADB).</string>
     <string name="msg_wss_restored_ok">Original system settings restored.</string>
     <string name="msg_wss_restored_fail">Failed to restore one or more system settings.</string>
+
+    <!-- AMOLED Dark Tonal Minimalism UI Strings (Phase 2 & 3) -->
+    <string name="card_session_ping_short">Session Ping</string>
+    <string name="btn_start_short">Start Engine</string>
+    <string name="btn_stop_short">Stop Engine</string>
+    <string name="help_adaptive_ai_title">Adaptive AI Engine</string>
+    <string name="help_adaptive_ai_desc">Dynamically tunes keep-alive ping intervals using live battery temperature, battery level, screen state, and network type—sleeping automatically when idle to save battery.</string>
+    <string name="help_session_ping_title">Session Ping &amp; Recovery</string>
+    <string name="help_session_ping_desc">Total lightweight UDP/TCP keep-alive bytes sent since engine start. Stall counts soft recovery pulses; Radio counts full Shizuku cellular/Wi-Fi resets.</string>
+    <string name="help_latency_title">Latency Color Guide</string>
+    <string name="help_latency_desc">Green ≤55ms (Excellent) • Cyan ≤120ms (Good) • Amber ≤220ms (Moderate) • Red &gt;220ms or Timeout (Congested or stalled).</string>
+    <string name="latency_legend_compact">≤55ms • ≤120ms • ≤220ms • High/Timeout</string>
+    <string name="help_quota_title">Keep-Alive Efficiency</string>
+    <string name="help_quota_desc">Each UDP zero-payload packet is only ~90 bytes—negligible compared to daily device traffic while keeping 4G/5G radio states responsive.</string>
+    <string name="cd_open_archive">Daily History Archive</string>
+    <string name="archive_card_title">Daily History Archive</string>
+    <string name="archive_card_sub_fmt">%1$d days logged • Tap calendar to browse</string>
+    <string name="archive_dialog_title">Daily History (%1$d days)</string>
+    <string name="archive_today_tag">Today</string>
+    <string name="archive_filter_all">All</string>
+    <string name="archive_filter_7d">7 Days</string>
+    <string name="archive_filter_30d">30 Days</string>
+    <string name="archive_mobile_short">Mobile</string>
+    <string name="archive_wifi_short">Wi-Fi</string>
+    <string name="traffic_session_compact_fmt">Active session: %1$s (%2$d pings)</string>
+
+    <string name="btn_test_dns_short">Benchmark DNS</string>
+    <string name="btn_shizuku_grant_1tap">1-Tap Auto-Grant</string>
+    <string name="btn_check_update_short">Check Updates</string>
+    <string name="btn_download_short">Download v%1$s</string>
+    <string name="btn_install_short">Install Now</string>
+    <string name="btn_app_info_short">App Info &amp; Auto-Launch</string>
+    <string name="btn_restore_short">Restore Defaults</string>
+    <string name="btn_reset_radio_short">Test Radio Reset</string>
+    <string name="perm_summary_badge_fmt">%1$d/%2$d Ready</string>
+    <string name="perm_tap_expand">Tap to inspect system permissions</string>
+    <string name="stepper_max_temp">Thermal Limit</string>
+    <string name="stepper_min_battery">Battery Eco</string>
+    <string name="stepper_peak_interval">Peak Interval (4G)</string>
+    <string name="stepper_pdns_cooldown">Switch Cooldown</string>
+    <string name="stepper_radio_cooldown">Reset Cooldown</string>
+    <string name="help_dns_title">Target DNS Server</string>
+    <string name="help_dns_desc">Used as the keep-alive latency target. When Auto Private DNS is active, your chosen server also guides encrypted DoT host switching.</string>
+    <string name="help_pdns_title">System Private DNS (DoT)</string>
+    <string name="help_pdns_desc">Uses WRITE_SECURE_SETTINGS (no VPN needed) to probe TLS port 853 and auto-switch encrypted DoT hostnames on failover. Captive Portal Fallback drops to Auto/Off on restrictive Wi-Fi.</string>
+    <string name="help_wss_title">Extended System Controls (WSS)</string>
+    <string name="help_wss_desc">Applies persistent WRITE_SECURE_SETTINGS tweaks (works 24/7 after reboot without Shizuku): pauses 4G standby on Wi-Fi/sleep, pauses background Wi-Fi scans during sleep, and enables Battery Saver on thermal/low-battery limits.</string>
+    <string name="help_guard_title">Thermal, Battery &amp; AI Guard</string>
+    <string name="help_guard_desc">Automatically pauses pinging when battery exceeds Thermal Limit (with 1.5°C cooldown hysteresis) or drops below Battery Eco limit while unplugged.</string>
+    <string name="help_shizuku_title">Shizuku Shell (UID 2000)</string>
+    <string name="help_shizuku_desc">Optional shell bridge for 1-tap WSS &amp; battery grants, real radio recovery (svc data/wifi) after 4+ timeouts, silent APK update installs, GPS-free dBm telemetry, and Data Saver during AI Sleep.</string>
+    <string name="help_protocol_title">Ping Packet Protocol</string>
+    <string name="help_protocol_desc">Light UDP (~90B) is the most data- and battery-efficient. Switch to TCP Port 53 if your telco or Wi-Fi router drops UDP packets.</string>
+    <string name="wss_active_count_fmt">%1$d/3 Active</string>
+    <string name="shizuku_active_count_fmt">%1$d/4 On</string>
 </resources>
