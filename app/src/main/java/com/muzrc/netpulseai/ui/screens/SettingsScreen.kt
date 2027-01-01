@@ -82,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -148,9 +149,10 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
     var customIpInput by remember(settings.customDnsIp) { mutableStateOf(settings.customDnsIp) }
     var customDotHostInput by remember(settings.customDotHostname) { mutableStateOf(settings.customDotHostname) }
 
-    // Progressive disclosure fold states
+    // Progressive disclosure fold states (uniformly collapsed for configured system/network cards)
     var expandDnsCard by rememberSaveable { mutableStateOf(false) }
     var expandDnsList by rememberSaveable { mutableStateOf(false) }
+    var expandPrivateDnsOptions by rememberSaveable { mutableStateOf(false) }
     var expandWssCard by rememberSaveable { mutableStateOf(false) }
     var expandShizukuFeatures by rememberSaveable { mutableStateOf(false) }
     var expandPermissionsCard by rememberSaveable { mutableStateOf(!permissionState.allGranted) }
@@ -171,6 +173,8 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         effectivePdnsSupported &&
         effectivePdnsPerm &&
         (isPdnsModeOff || effectivePdnsMode == PrivateDnsManager.MODE_OPPORTUNISTIC || liveStatus.privateDnsWifiFallbackActive)
+
+    val shizukuGrantsPending = !permissionState.writeSecureSettingsGranted || !permissionState.batteryUnrestricted
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -199,13 +203,138 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ============================================================
-        // SECTION 1: ENGINE & NETWORK
+        // SECTION 1: ENGINE & NETWORK (Daily Controls First, Calm Flow)
         // ============================================================
         item {
             SettingsSectionHeader(title = stringResource(R.string.settings_sec_engine))
         }
 
-        // 1A. Target DNS Server (Collapsible + Benchmark CTA)
+        // 1A. Thermal, Battery & AI Guard (Primary Open Control Card)
+        item {
+            TonalDarkCard(
+                accentColor = MaterialTheme.colorScheme.primary,
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsLeadingIcon(
+                        icon = Icons.Rounded.Tune,
+                        accentColor = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.settings_guard_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    InfoHelpIconButton(
+                        title = stringResource(R.string.help_guard_title),
+                        description = stringResource(R.string.help_guard_desc),
+                        closeLabel = closeLabel
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                MinimalSwitchRow(
+                    title = stringResource(R.string.switch_ai_adaptive_title),
+                    checked = settings.aiAdaptiveEnabled,
+                    onCheckedChange = { viewModel.setAiAdaptiveEnabled(it) }
+                )
+
+                MinimalSwitchRow(
+                    title = stringResource(R.string.switch_auto_boot_title),
+                    checked = settings.autoStartOnBoot,
+                    onCheckedChange = { viewModel.setAutoStartOnBoot(it) }
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.label_ping_protocol),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    InfoHelpIconButton(
+                        title = stringResource(R.string.help_protocol_title),
+                        description = stringResource(R.string.help_protocol_desc),
+                        closeLabel = closeLabel
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                val protocols = PingProtocol.entries
+                val protoLabels = protocols.map { stringResource(it.shortLabelRes) }
+                val selectedProtoIdx = protocols.indexOf(settings.pingProtocol).coerceAtLeast(0)
+                SegmentedPillRow(
+                    options = protoLabels,
+                    selectedIndex = selectedProtoIdx,
+                    onSelect = { idx -> viewModel.setPingProtocol(protocols[idx]) }
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                )
+
+                val currentTemp = ((settings.maxTempCelsius * 2f).roundToInt() / 2f).coerceIn(36.0f, 44.0f)
+                CompactStepperRow(
+                    label = stringResource(R.string.stepper_max_temp),
+                    valueText = String.format(Locale.US, "%.1f°C", currentTemp),
+                    canDecrement = currentTemp > 36.0f,
+                    canIncrement = currentTemp < 44.0f,
+                    onDecrement = { viewModel.setMaxTempCelsius((currentTemp - 0.5f).coerceAtLeast(36.0f)) },
+                    onIncrement = { viewModel.setMaxTempCelsius((currentTemp + 0.5f).coerceAtMost(44.0f)) }
+                )
+
+                val currentMinBatt = settings.minBatteryPercent.coerceIn(10, 40)
+                CompactStepperRow(
+                    label = stringResource(R.string.stepper_min_battery),
+                    valueText = "$currentMinBatt%",
+                    canDecrement = currentMinBatt > 10,
+                    canIncrement = currentMinBatt < 40,
+                    onDecrement = { viewModel.setMinBatteryPercent((currentMinBatt - 5).coerceAtLeast(10)) },
+                    onIncrement = { viewModel.setMinBatteryPercent((currentMinBatt + 5).coerceAtMost(40)) }
+                )
+
+                val currentPeak = settings.peakIntervalSec.coerceIn(12, 40)
+                CompactStepperRow(
+                    label = stringResource(R.string.stepper_peak_interval),
+                    valueText = stringResource(R.string.unit_seconds_fmt, currentPeak),
+                    canDecrement = currentPeak > 12,
+                    canIncrement = currentPeak < 40,
+                    onDecrement = {
+                        viewModel.setIntervals(
+                            peakSec = (currentPeak - 2).coerceAtLeast(12),
+                            normalSec = settings.normalIntervalSec,
+                            wifiSec = settings.wifiRelaxedIntervalSec
+                        )
+                    },
+                    onIncrement = {
+                        viewModel.setIntervals(
+                            peakSec = (currentPeak + 2).coerceAtMost(40),
+                            normalSec = settings.normalIntervalSec,
+                            wifiSec = settings.wifiRelaxedIntervalSec
+                        )
+                    }
+                )
+            }
+        }
+
+        // 1B. Target DNS Server (Compact Collapsible Card)
         item {
             val activeDnsName = DnsPresets.displayNameFor(context, settings.selectedDnsId, settings.customDnsIp)
             TonalDarkCard(
@@ -420,7 +549,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 1B. System Private DNS (DoT) — Master Toggle Inline + Auto-Collapse When OFF
+        // 1C. System Private DNS (DoT) — Inline Master Toggle + Compact Bar, Tap to Expand Options
         item {
             val pdnsActive = settings.autoPrivateDnsEnabled && effectivePdnsPerm
             val badgeColor = when {
@@ -452,7 +581,11 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = pdnsActive) { expandPrivateDnsOptions = !expandPrivateDnsOptions }
+                        .padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -482,7 +615,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                     closeLabel = closeLabel
                                 )
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             StatusPillBadge(
                                 text = if (isPdnsStrict && pdnsActive) effectivePdnsHost else badgeText,
                                 accentColor = badgeColor,
@@ -491,10 +624,13 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         }
                     }
                     if (effectivePdnsSupported) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Switch(
                             checked = pdnsActive,
-                            onCheckedChange = { viewModel.setAutoPrivateDnsEnabled(it) },
+                            onCheckedChange = { enabled ->
+                                viewModel.setAutoPrivateDnsEnabled(enabled)
+                                if (!enabled) expandPrivateDnsOptions = false
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.Black,
                                 checkedTrackColor = SemanticSuccessGreen,
@@ -503,6 +639,47 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                                 uncheckedBorderColor = MaterialTheme.colorScheme.outline
                             )
+                        )
+                        if (pdnsActive) {
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Icon(
+                                imageVector = if (expandPrivateDnsOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Always show downgrade alert banner immediately if DoT dropped on Wi-Fi
+                if (isPdnsDowngraded) {
+                    val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(warnColor.copy(alpha = 0.14f))
+                            .border(1.dp, warnColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = warnColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(
+                                if (isPdnsModeOff) R.string.pdns_warn_off_title
+                                else R.string.pdns_warn_opportunistic_title
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = warnColor,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -573,9 +750,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     }
                 }
 
-                // Expanded Controls only when Auto Private DNS is ON
+                // Detailed DoT Controls (Expanded on tap when ON)
                 AnimatedVisibility(
-                    visible = pdnsActive,
+                    visible = pdnsActive && expandPrivateDnsOptions,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -591,14 +768,14 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         ) {
                             Text(
                                 text = stringResource(
-                                    R.string.pdns_live_status_fmt,
+                                    R.string.pdns_live_compact_fmt,
                                     modeReadable,
                                     effectivePdnsHost.ifBlank { "-" }
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (settings.hasSavedOriginalPrivateDns) {
@@ -619,41 +796,9 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             }
                         }
 
-                        if (isPdnsDowngraded) {
-                            val warnColor = if (isPdnsModeOff) StatusDangerRed else StatusWarningAmber
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(warnColor.copy(alpha = 0.14f))
-                                    .border(1.dp, warnColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Warning,
-                                    contentDescription = null,
-                                    tint = warnColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(
-                                        if (isPdnsModeOff) R.string.pdns_warn_off_title
-                                        else R.string.pdns_warn_opportunistic_title
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = warnColor,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
                         Spacer(modifier = Modifier.height(8.dp))
                         MinimalSwitchRow(
-                            title = stringResource(R.string.switch_wifi_dot_fallback_title),
+                            title = stringResource(R.string.switch_wifi_dot_fallback_short),
                             checked = settings.wifiDotFallbackEnabled,
                             onCheckedChange = { viewModel.setWifiDotFallbackEnabled(it) }
                         )
@@ -718,7 +863,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.btn_pdns_sync_now),
+                                    text = stringResource(R.string.btn_pdns_sync_short),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -732,7 +877,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.btn_pdns_restore),
+                                    text = stringResource(R.string.btn_pdns_restore_short),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -743,7 +888,14 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 1C. Extended System Controls (WSS) — Compact Expandable Card
+        // ============================================================
+        // SECTION 2: SYSTEM & POWER TOOLS (Uniform Compact Folded Cards)
+        // ============================================================
+        item {
+            SettingsSectionHeader(title = stringResource(R.string.settings_sec_system_tools))
+        }
+
+        // 2A. System Controls (WSS) — Compact Expandable Card (No Truncation)
         item {
             val wssGranted = systemTweaksState.permissionGranted || permissionState.writeSecureSettingsGranted
             val activeWssCount = if (wssGranted) {
@@ -794,7 +946,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = stringResource(R.string.settings_wss_tweaks_title),
+                                    text = stringResource(R.string.settings_wss_short_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -810,7 +962,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             }
                             Text(
                                 text = stringResource(
-                                    R.string.wss_live_status_fmt,
+                                    R.string.wss_live_compact_fmt,
                                     intToLabel(systemTweaksState.mobileDataAlwaysOn),
                                     intToLabel(systemTweaksState.wifiScanAlwaysEnabled),
                                     intToLabel(systemTweaksState.lowPowerMode)
@@ -891,139 +1043,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 1D. Thermal, Battery & AI Guard (CompactStepperRow + SegmentedPillRow)
-        item {
-            TonalDarkCard(
-                accentColor = null,
-                cornerRadius = 16.dp,
-                contentPadding = PaddingValues(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SettingsLeadingIcon(
-                        icon = Icons.Rounded.Tune,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.settings_guard_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    InfoHelpIconButton(
-                        title = stringResource(R.string.help_guard_title),
-                        description = stringResource(R.string.help_guard_desc),
-                        closeLabel = closeLabel
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                MinimalSwitchRow(
-                    title = stringResource(R.string.switch_ai_adaptive_title),
-                    checked = settings.aiAdaptiveEnabled,
-                    onCheckedChange = { viewModel.setAiAdaptiveEnabled(it) }
-                )
-
-                MinimalSwitchRow(
-                    title = stringResource(R.string.switch_auto_boot_title),
-                    checked = settings.autoStartOnBoot,
-                    onCheckedChange = { viewModel.setAutoStartOnBoot(it) }
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.label_ping_protocol),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    InfoHelpIconButton(
-                        title = stringResource(R.string.help_protocol_title),
-                        description = stringResource(R.string.help_protocol_desc),
-                        closeLabel = closeLabel
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                val protocols = PingProtocol.entries
-                val protoLabels = protocols.map { stringResource(it.shortLabelRes) }
-                val selectedProtoIdx = protocols.indexOf(settings.pingProtocol).coerceAtLeast(0)
-                SegmentedPillRow(
-                    options = protoLabels,
-                    selectedIndex = selectedProtoIdx,
-                    onSelect = { idx -> viewModel.setPingProtocol(protocols[idx]) }
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                )
-
-                val currentTemp = ((settings.maxTempCelsius * 2f).roundToInt() / 2f).coerceIn(36.0f, 44.0f)
-                CompactStepperRow(
-                    label = stringResource(R.string.stepper_max_temp),
-                    valueText = String.format(Locale.US, "%.1f°C", currentTemp),
-                    canDecrement = currentTemp > 36.0f,
-                    canIncrement = currentTemp < 44.0f,
-                    onDecrement = { viewModel.setMaxTempCelsius((currentTemp - 0.5f).coerceAtLeast(36.0f)) },
-                    onIncrement = { viewModel.setMaxTempCelsius((currentTemp + 0.5f).coerceAtMost(44.0f)) }
-                )
-
-                val currentMinBatt = settings.minBatteryPercent.coerceIn(10, 40)
-                CompactStepperRow(
-                    label = stringResource(R.string.stepper_min_battery),
-                    valueText = "$currentMinBatt%",
-                    canDecrement = currentMinBatt > 10,
-                    canIncrement = currentMinBatt < 40,
-                    onDecrement = { viewModel.setMinBatteryPercent((currentMinBatt - 5).coerceAtLeast(10)) },
-                    onIncrement = { viewModel.setMinBatteryPercent((currentMinBatt + 5).coerceAtMost(40)) }
-                )
-
-                val currentPeak = settings.peakIntervalSec.coerceIn(12, 40)
-                CompactStepperRow(
-                    label = stringResource(R.string.stepper_peak_interval),
-                    valueText = stringResource(R.string.unit_seconds_fmt, currentPeak),
-                    canDecrement = currentPeak > 12,
-                    canIncrement = currentPeak < 40,
-                    onDecrement = {
-                        viewModel.setIntervals(
-                            peakSec = (currentPeak - 2).coerceAtLeast(12),
-                            normalSec = settings.normalIntervalSec,
-                            wifiSec = settings.wifiRelaxedIntervalSec
-                        )
-                    },
-                    onIncrement = {
-                        viewModel.setIntervals(
-                            peakSec = (currentPeak + 2).coerceAtMost(40),
-                            normalSec = settings.normalIntervalSec,
-                            wifiSec = settings.wifiRelaxedIntervalSec
-                        )
-                    }
-                )
-            }
-        }
-
-        // ============================================================
-        // SECTION 2: SYSTEM & PERMISSIONS
-        // ============================================================
-        item {
-            SettingsSectionHeader(title = stringResource(R.string.settings_sec_system))
-        }
-
-        // 2A. Shizuku Integration (Shell UID 2000) — Fixed 1-line CTA + Expandable Shell Features
+        // 2B. Shizuku Shell — Uniform Compact Folded Bar (1-Tap Grant Prominent Only When Needed)
         item {
             val shizukuColor = when {
                 shizukuStatus.isReady -> StatusActiveGreen
@@ -1072,7 +1092,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = stringResource(R.string.settings_shizuku_title),
+                                    text = stringResource(R.string.settings_shizuku_short_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -1089,7 +1109,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             if (shizukuStatus.isReady) {
                                 Text(
                                     text = stringResource(
-                                        R.string.shizuku_status_ready_fmt,
+                                        R.string.shizuku_status_compact_fmt,
                                         shizukuStatus.version,
                                         shizukuStatus.uid,
                                         stringResource(
@@ -1123,61 +1143,46 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                     )
                 }
 
-                // Quick 1-Tap Action Row (Never truncated!)
-                Spacer(modifier = Modifier.height(10.dp))
-                if (shizukuStatus.isReady) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GradientActionButton(
-                            text = stringResource(R.string.btn_shizuku_grant_1tap),
-                            icon = Icons.Rounded.AdminPanelSettings,
-                            loading = isShizukuBusy,
-                            enabled = !isShizukuBusy,
-                            onClick = { viewModel.autoGrantPermissionsViaShizuku() },
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                                .clickable(enabled = !isShizukuBusy) { viewModel.refreshPermissions() },
-                            contentAlignment = Alignment.Center
+                // Show prominent action bar outside ONLY when Shizuku permission or WSS/Battery grant is still needed
+                if ((shizukuStatus.isReady && shizukuGrantsPending) || (!shizukuStatus.isReady && shizukuStatus.binderAlive && !shizukuStatus.preV11)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (shizukuStatus.isReady) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.btn_check),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (shizukuStatus.binderAlive && !shizukuStatus.preV11) {
                             GradientActionButton(
-                                text = stringResource(R.string.btn_shizuku_request_perm),
-                                onClick = { viewModel.requestShizukuPermission() },
+                                text = stringResource(R.string.btn_shizuku_grant_1tap),
+                                icon = Icons.Rounded.AdminPanelSettings,
+                                loading = isShizukuBusy,
+                                enabled = !isShizukuBusy,
+                                onClick = { viewModel.autoGrantPermissionsViaShizuku() },
                                 modifier = Modifier.weight(1f)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isShizukuBusy) { viewModel.refreshPermissions() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.btn_check),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.refreshPermissions() },
-                            modifier = if (!shizukuStatus.binderAlive || shizukuStatus.preV11) Modifier.fillMaxWidth() else Modifier,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.btn_check),
-                                maxLines = 1
-                            )
-                        }
+                    } else {
+                        GradientActionButton(
+                            text = stringResource(R.string.btn_shizuku_request_perm),
+                            onClick = { viewModel.requestShizukuPermission() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -1189,7 +1194,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                 ) {
                     Column(modifier = Modifier.padding(top = 10.dp)) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         if (!shizukuStatus.isReady) {
                             Text(
@@ -1202,8 +1207,19 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 6.dp)
+                                modifier = Modifier.padding(bottom = 8.dp)
                             )
+                            OutlinedButton(
+                                onClick = { viewModel.refreshPermissions() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.btn_check),
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
 
                         MinimalSwitchRow(
@@ -1252,19 +1268,40 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
 
                         if (shizukuStatus.isReady) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = { viewModel.testRadioRecoveryNow() },
-                                enabled = !isShizukuBusy,
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.btn_reset_radio_short),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (!shizukuGrantsPending) {
+                                    FilledTonalButton(
+                                        onClick = { viewModel.autoGrantPermissionsViaShizuku() },
+                                        enabled = !isShizukuBusy,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.btn_shizuku_grant_short),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.testRadioRecoveryNow() },
+                                    enabled = !isShizukuBusy,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.btn_reset_radio_short),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1272,7 +1309,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
             }
         }
 
-        // 2B. Background & System Permissions (Auto-Collapsed Into 1 Status Bar When All Granted!)
+        // 2C. System Permissions (Auto-Collapsed Into 1 Clean Bar When All Granted)
         item {
             val grantedCount = listOf(
                 permissionState.notificationsGranted,
@@ -1308,7 +1345,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.settings_perm_title),
+                                text = stringResource(R.string.settings_perm_short_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -1316,7 +1353,7 @@ fun SettingsScreen(viewModel: NetPulseViewModel) {
                             )
                             Text(
                                 text = stringResource(
-                                    if (permissionState.allGranted) R.string.perm_tap_expand
+                                    if (permissionState.allGranted) R.string.perm_tap_inspect_short
                                     else R.string.settings_perm_needed
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
@@ -1983,7 +2020,7 @@ private fun SettingsSectionHeader(title: String) {
 
 @Composable
 private fun SettingsLeadingIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     accentColor: Color
 ) {
     Box(

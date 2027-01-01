@@ -503,4 +503,17 @@
     <string name="help_protocol_desc">UDP Ringan (~90B) paling jimat data &amp; bateri. Tukar ke TCP Port 53 jika telco atau router Wi-Fi menyekat paket UDP.</string>
     <string name="wss_active_count_fmt">%1$d/3 Aktif</string>
     <string name="shizuku_active_count_fmt">%1$d/4 Aktif</string>
+
+    <!-- Teks Kemas Susunan Tetapan (Tiada Teks Terpotong) -->
+    <string name="settings_sec_system_tools">SISTEM &amp; KUASA</string>
+    <string name="settings_wss_short_title">Kawalan Sistem (WSS)</string>
+    <string name="wss_live_compact_fmt">4G: %1$s • Imbas: %2$s • Jimat: %3$s</string>
+    <string name="settings_shizuku_short_title">Shizuku Shell</string>
+    <string name="shizuku_status_compact_fmt">v%1$d • UID %2$d • %3$s</string>
+    <string name="settings_perm_short_title">Kebenaran Sistem</string>
+    <string name="perm_tap_inspect_short">Ketik untuk semak</string>
+    <string name="switch_wifi_dot_fallback_short">Fallback DoT Wi-Fi</string>
+    <string name="btn_pdns_sync_short">Selaras DoT</string>
+    <string name="btn_pdns_restore_short">Pulih Asal</string>
+    <string name="pdns_live_compact_fmt">Mod: %1$s • %2$s</string>
 </resources>

@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-01 (Hotfix AAPT2 strings.xml selepas Fasa 1-3 AMOLED)
+Kemaskini Terakhir: 2027-01-01 (Polish Susunan Kad Tetapan & Baiki 6 Label Terpotong)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,7 +24,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Hotfix AAPT2]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Polish Settings]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -42,11 +42,11 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │   └── com
 │           │       └── muzrc
 │           │           └── netpulseai
-│           │               ├── MainActivity.kt             [DIUBAH - Fasa 2: Nav AMOLED + Ikon Kalendar]
+│           │               ├── MainActivity.kt             [DIUBAH - Fasa 2]
 │           │               ├── NetPulseApp.kt
 │           │               ├── ai
 │           │               │   ├── AdaptiveAiEngine.kt
-│           │               │   └── SensorMonitor.kt        [DIUBAH - Fasa 1: Baiki Bug Trafik]
+│           │               │   └── SensorMonitor.kt        [DIUBAH - Fasa 1]
 │           │               ├── data
 │           │               │   ├── AppDao.kt
 │           │               │   ├── AppDatabase.kt
@@ -62,7 +62,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │               ├── service
 │           │               │   ├── BootReceiver.kt
 │           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 1: Sanitasi Trafik Harian]
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 1]
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── shizuku
 │           │               │   ├── ShellUserService.kt
@@ -70,14 +70,14 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │               ├── ui
 │           │               │   ├── NetPulseViewModel.kt
 │           │               │   ├── components
-│           │               │   │   └── CommonWidgets.kt    [DIUBAH - Fasa 1: 7 Komponen AMOLED UI Kit]
+│           │               │   │   └── CommonWidgets.kt    [DIUBAH - Fasa 1]
 │           │               │   ├── screens
-│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Fasa 2: AMOLED Tonal + ? + Fix Ellipsis]
-│           │               │   │   ├── DataTrafficScreen.kt [DIUBAH - Fasa 2: SegmentedPill + Arkib Kalendar]
-│           │               │   │   └── SettingsScreen.kt   [DIUBAH - Fasa 3: Progressive Disclosure + Stepper]
+│           │               │   │   ├── DashboardScreen.kt  [DIUBAH - Fasa 2]
+│           │               │   │   ├── DataTrafficScreen.kt [DIUBAH - Fasa 2]
+│           │               │   │   └── SettingsScreen.kt   [DIUBAH - Polish Susunan & Ellipsis]
 │           │               │   └── theme
-│           │               │       ├── Color.kt            [DIUBAH - Fasa 1: Palet AMOLED #000000]
-│           │               │       └── Theme.kt            [DIUBAH - Fasa 1: LocalIsDarkTheme + AMOLED]
+│           │               │       ├── Color.kt            [DIUBAH - Fasa 1]
+│           │               │       └── Theme.kt            [DIUBAH - Fasa 1]
 │           │               └── util
 │           │                   └── LocaleManager.kt
 │           └── res
@@ -89,10 +89,10 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
 │               ├── values
-│               │   ├── strings.xml                         [DIUBAH - Hotfix AAPT2: Escape 5 tanda ']
+│               │   ├── strings.xml                         [DIUBAH - Polish 11 Label Ringkas EN]
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   └── strings.xml                         [DIUBAH - Hotfix AAPT2: Escape 1 tanda ']
+│               │   └── strings.xml                         [DIUBAH - Polish 11 Label Ringkas MS]
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -105,34 +105,40 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - HOTFIX AAPT2 (NetPulse-AI_Hotfix_StringsAAPT2.zip)]
+[REKOD PERUBAHAN FAIL - POLISH SETTINGS (NetPulse-AI_Polish_SettingsLayout_Strings.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
-- DIUBAH (3 fail sahaja — semua fail Kotlin Fasa 1–3 kekal utuh tanpa dijana semula):
-  * app/src/main/res/values/strings.xml (pulihkan aksara pelarian ' pada 5 kunci: msg_allow_unknown_sources, perm_banner_desc, traffic_subtitle, settings_perm_needed, perm_battery_denied_sub).
-  * app/src/main/res/values-ms/strings.xml (pulihkan aksara pelarian ' pada 1 kunci: msg_allow_unknown_sources).
-  * PANDUAN_HANDOFF_AI.txt (rekod hotfix AAPT2 dan arahan Termux).
+- DIUBAH (4 fail):
+  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt:
+    - Susun semula aliran kad supaya tenang & sekata dari atas ke bawah:
+      1. ENGINE & NETWORK: Thermal, Battery & AI Guard (terbuka sebagai kawalan harian utama) -> Target DNS Server (terlipat kemas) -> System Private DNS (DoT) (suis induk + lencana one.one.one.one di bar luar; pilihan dalaman terlipat kemas dan dibuka bila diketik).
+      2. SYSTEM & POWER TOOLS: System Controls (WSS) -> Shizuku Shell -> System Permissions (semua 3 kad seragam terlipat apabila sudah lengkap; butang 1-Tap Auto-Grant hanya menonjol di luar jika WSS/Bateri belum lulus, dan dipindahkan ke dalam lipatan Shizuku apabila sudah 4/4 Ready).
+      3. APPEARANCE & LANGUAGE: Display Theme & App Language (kekal kemas).
+      4. MAINTENANCE & ABOUT: App Updates -> Error Log Registry -> About.
+    - Baiki semua 6 tempat teks terpotong ('...') menggunakan label padat 1 baris yang penuh dan mudah dibaca.
+  * app/src/main/res/values/strings.xml & values-ms/strings.xml:
+    - Tambah 11 kunci label ringkas EN & MS (disahkan AAPT2 tanpa tanda koma atas tanpa escape; jumlah 456 kunci sepadan).
+  * PANDUAN_HANDOFF_AI.txt (rekod status kerja & arahan Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- DISAHKAN UTUH: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A mengekalkan semua 6 keadaan UpdateDownloadState dan 5 keadaan UpdateCheckUiState: muat turun latar belakang berterusan walaupun skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku (ParcelFileDescriptor), serta fallback selamat ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + butang buka semula pemasang untuk mengelakkan install freeze.
+- DISAHKAN UTUH: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal lengkap dengan semua keadaan UpdateDownloadState & UpdateCheckUiState: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku, serta fallback selamat PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + reopenInstallerFromStuckState untuk mengelakkan install freeze.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
 ================================================================================
 [SUDAH DILAKSANAKAN]
 - Pembersihan Penuh AI Pattern & AI Tuning (3 tab: Utama, Data, Tetapan; Room v2 MIGRATION_1_2).
-- FASA 1/3 (NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip): Baiki bug kiraan Mobile Data melebihi Total Device (SensorMonitor.kt & PulseForegroundService.kt) + palet True Black AMOLED (#000000) & 7 komponen UI Kit (Color.kt, Theme.kt, CommonWidgets.kt).
-- FASA 2/3 (NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip): Dwibahasa EN/MS + naik taraf MainActivity.kt, DashboardScreen.kt & DataTrafficScreen.kt (termasuk Arkib Kalendar Data & baiki teks terpotong).
-- FASA 3/3 (NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip): Rombak penuh SettingsScreen.kt dengan progressive disclosure, auto-lipat kebenaran, CompactStepperRow, SegmentedPillRow & ikon '?' terapung.
-- HOTFIX AAPT2 (NetPulse-AI_Hotfix_StringsAAPT2.zip): Baiki 6 tanda koma atas tanpa escape (') dalam strings.xml EN & MS yang menyebabkan ralat :app:mergeReleaseResources.
+- Fasa 1–3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
+- POLISH SUSUNAN TETAPAN (SIAP - NetPulse-AI_Polish_SettingsLayout_Strings.zip):
+  * Susun semula kad Tetapan supaya tiada pola selang-seli kecil-besar, pindahkan WSS bersama Shizuku & Permissions dalam seksyen SYSTEM & POWER TOOLS, sorok butang 1-Tap Auto-Grant ke dalam lipatan bila izin sudah lengkap, lipat pilihan dalaman Private DNS bila stabil, dan hapuskan semua 6 teks terpotong ('...').
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Hotfix_StringsAAPT2.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main supaya GitHub Actions berjaya bina APK release v1.0.41+.
+- Ekstrak NetPulse-AI_Polish_SettingsLayout_Strings.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main.
 
 [DALAM PERANCANGAN]
-- Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi), uji paparan AMOLED Dark Tonal pada semua 3 tab, uji Arkib Kalendar di tab Data, dan sahkan angka Mobile Data + Wi-Fi == Total Device kembali tepat.
+- Pasang APK release baharu (v1.0.43+) dan sahkan paparan Settings kini tenang, sekata, dan bebas teks terpotong dalam kedua-dua bahasa English dan Melayu.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (UNZIP HOTFIX + PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN PANTAS TERMUX (UNZIP POLISH + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Hotfix_StringsAAPT2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Hotfix AAPT2: Baiki escape koma atas dalam strings.xml EN & MS") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Polish_SettingsLayout_Strings.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Polish Tetapan: Susunan kad sekata & baiki semua teks terpotong") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

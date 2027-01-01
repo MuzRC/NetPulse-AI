@@ -503,4 +503,17 @@
     <string name="help_protocol_desc">Light UDP (~90B) is the most data- and battery-efficient. Switch to TCP Port 53 if your telco or Wi-Fi router drops UDP packets.</string>
     <string name="wss_active_count_fmt">%1$d/3 Active</string>
     <string name="shizuku_active_count_fmt">%1$d/4 On</string>
+
+    <!-- Settings Layout Polish Strings (No Truncation) -->
+    <string name="settings_sec_system_tools">SYSTEM &amp; POWER TOOLS</string>
+    <string name="settings_wss_short_title">System Controls (WSS)</string>
+    <string name="wss_live_compact_fmt">4G: %1$s • Scan: %2$s • Saver: %3$s</string>
+    <string name="settings_shizuku_short_title">Shizuku Shell</string>
+    <string name="shizuku_status_compact_fmt">v%1$d • UID %2$d • %3$s</string>
+    <string name="settings_perm_short_title">System Permissions</string>
+    <string name="perm_tap_inspect_short">Tap to inspect</string>
+    <string name="switch_wifi_dot_fallback_short">Wi-Fi DoT Fallback</string>
+    <string name="btn_pdns_sync_short">Sync DoT</string>
+    <string name="btn_pdns_restore_short">Restore</string>
+    <string name="pdns_live_compact_fmt">Mode: %1$s • %2$s</string>
 </resources>
