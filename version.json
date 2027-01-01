@@ -1,12 +1,12 @@
 {
-  "versionCode": 46,
-  "versionName": "1.0.46",
-  "latestVersion": "1.0.46",
-  "fileName": "NetPulse-AI-v1.0.46-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.46/NetPulse-AI-v1.0.46-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.46/NetPulse-AI-v1.0.46-signed.apk",
+  "versionCode": 48,
+  "versionName": "1.0.48",
+  "latestVersion": "1.0.48",
+  "fileName": "NetPulse-AI-v1.0.48-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.48/NetPulse-AI-v1.0.48-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.48/NetPulse-AI-v1.0.48-signed.apk",
   "size": 1712082,
-  "sha256": "35e178ed25dae95ca608b15e4d7cd968f08cf9710c3f534561a67f5167c35f42",
-  "releaseNotes": "- Naik taraf ikon NetPulse AI ke tema AMOLED Dark Tonal Minimalism\n- chore: kemaskini version.json ke v1.0.44 (build 44) [skip ci]",
+  "sha256": "287bb33c7acb90e9c5b46d7c15c781cce7abe969335648fac4c9cad62b57de15",
+  "releaseNotes": "- Kurangkan port & auto-try DNS kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2)\n- chore: kemaskini version.json ke v1.0.46 (build 46) [skip ci]",
   "updatedAt": "2027-01-01"
 }
