@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-01 (Polish Susunan Kad Tetapan & Baiki 6 Label Terpotong)
+Kemaskini Terakhir: 2027-01-01 (Naik Taraf Ikon Aplikasi AMOLED Dark Tonal Minimalism)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,7 +24,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Polish Settings]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Naik Taraf Ikon AMOLED]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -82,9 +82,9 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │                   └── LocaleManager.kt
 │           └── res
 │               ├── drawable
-│               │   ├── ic_launcher_background.xml
-│               │   ├── ic_launcher_foreground.xml
-│               │   └── ic_launcher_monochrome.xml
+│               │   ├── ic_launcher_background.xml          [DIUBAH - Naik Taraf Ikon AMOLED]
+│               │   ├── ic_launcher_foreground.xml          [DIUBAH - Naik Taraf Ikon AMOLED]
+│               │   └── ic_launcher_monochrome.xml          [DIUBAH - Naik Taraf Ikon AMOLED]
 │               ├── mipmap-anydpi-v26
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
@@ -105,23 +105,24 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - POLISH SETTINGS (NetPulse-AI_Polish_SettingsLayout_Strings.zip)]
+[REKOD PERUBAHAN FAIL - NAIK TARAF IKON AMOLED (NetPulse-AI_Icon_AMOLED_Upgrade.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
 - DIUBAH (4 fail):
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt:
-    - Susun semula aliran kad supaya tenang & sekata dari atas ke bawah:
-      1. ENGINE & NETWORK: Thermal, Battery & AI Guard (terbuka sebagai kawalan harian utama) -> Target DNS Server (terlipat kemas) -> System Private DNS (DoT) (suis induk + lencana one.one.one.one di bar luar; pilihan dalaman terlipat kemas dan dibuka bila diketik).
-      2. SYSTEM & POWER TOOLS: System Controls (WSS) -> Shizuku Shell -> System Permissions (semua 3 kad seragam terlipat apabila sudah lengkap; butang 1-Tap Auto-Grant hanya menonjol di luar jika WSS/Bateri belum lulus, dan dipindahkan ke dalam lipatan Shizuku apabila sudah 4/4 Ready).
-      3. APPEARANCE & LANGUAGE: Display Theme & App Language (kekal kemas).
-      4. MAINTENANCE & ABOUT: App Updates -> Error Log Registry -> About.
-    - Baiki semua 6 tempat teks terpotong ('...') menggunakan label padat 1 baris yang penuh dan mudah dibaca.
-  * app/src/main/res/values/strings.xml & values-ms/strings.xml:
-    - Tambah 11 kunci label ringkas EN & MS (disahkan AAPT2 tanpa tanda koma atas tanpa escape; jumlah 456 kunci sepadan).
-  * PANDUAN_HANDOFF_AI.txt (rekod status kerja & arahan Termux).
+  * app/src/main/res/drawable/ic_launcher_background.xml:
+    - Tukar latar biru tua lama (#071324 -> #0C1E35 -> #122B4A) kepada gradasi AMOLED Dark Tonal (#000000 -> #0D1117 -> #161B22).
+    - Tambah cahaya lembut radial glow Electric Cyan (#00E5FF) di tengah (radius 42) dan selaraskan grid radar halus (radius 37 & 25).
+  * app/src/main/res/drawable/ic_launcher_foreground.xml:
+    - Kekalkan identiti asal NetPulse AI (cincin radar luar, lengkok isyarat AI, garisan denyutan pulse, titik nod aktif, dan bintang AI).
+    - Naik taraf garisan denyutan pulse kepada gradasi mendatar Electric Cyan (#00E5FF) -> Neon Green (#00E676) dengan lapisan glow lembut di belakang.
+    - Kuatkan kesan cahaya titik nod aktif menggunakan aura radial Neon Green (#00E676) + teras cahaya halus (#E0FFF0).
+    - Kemaskan skala & kedudukan keseluruhan ke dalam zon selamat adaptive icon (radius luar 26.5dp dalam viewport 108dp) supaya tidak terpotong atau rapat tepi pada mana-mana mask launcher.
+  * app/src/main/res/drawable/ic_launcher_monochrome.xml:
+    - Selaraskan laluan vektor (cincin radar, garisan pulse, titik nod, dan bintang AI) dengan skala zon selamat baharu supaya tajam pada Themed Icons dan bar status.
+  * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- DISAHKAN UTUH: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal lengkap dengan semua keadaan UpdateDownloadState & UpdateCheckUiState: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku, serta fallback selamat PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + reopenInstallerFromStuckState untuk mengelakkan install freeze.
+- DISAHKAN UTUH (TIADA PERUBAHAN PADA KOD KEMASKINI): Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal lengkap dengan semua keadaan UpdateDownloadState & UpdateCheckUiState: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku, serta fallback selamat PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + reopenInstallerFromStuckState untuk mengelakkan install freeze.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
@@ -129,16 +130,17 @@ REKOD STATUS KERJA (PERATURAN #7)
 [SUDAH DILAKSANAKAN]
 - Pembersihan Penuh AI Pattern & AI Tuning (3 tab: Utama, Data, Tetapan; Room v2 MIGRATION_1_2).
 - Fasa 1–3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
-- POLISH SUSUNAN TETAPAN (SIAP - NetPulse-AI_Polish_SettingsLayout_Strings.zip):
-  * Susun semula kad Tetapan supaya tiada pola selang-seli kecil-besar, pindahkan WSS bersama Shizuku & Permissions dalam seksyen SYSTEM & POWER TOOLS, sorok butang 1-Tap Auto-Grant ke dalam lipatan bila izin sudah lengkap, lipat pilihan dalaman Private DNS bila stabil, dan hapuskan semua 6 teks terpotong ('...').
+- Polish Susunan Tetapan & Baiki 6 Label Terpotong (NetPulse-AI_Polish_SettingsLayout_Strings.zip).
+- NAIK TARAF IKON APLIKASI AMOLED DARK TONAL MINIMALISM (SIAP - NetPulse-AI_Icon_AMOLED_Upgrade.zip):
+  * Kemaskini 3 fail drawable adaptive icon (background, foreground, monochrome) selaras 100% dengan palet AMOLED Dark Tonal Minimalism dan zon selamat launcher.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Polish_SettingsLayout_Strings.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main.
+- Ekstrak NetPulse-AI_Icon_AMOLED_Upgrade.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main.
 
 [DALAM PERANCANGAN]
-- Pasang APK release baharu (v1.0.43+) dan sahkan paparan Settings kini tenang, sekata, dan bebas teks terpotong dalam kedua-dua bahasa English dan Melayu.
+- Bina & pasang APK release baharu daripada GitHub Actions, kemudian sahkan paparan ikon AMOLED baharu (termasuk Themed Icons jika diaktifkan) dan susunan Settings yang sekata dalam kedua-dua bahasa English dan Melayu.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (UNZIP POLISH + PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN PANTAS TERMUX (UNZIP IKON AMOLED + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Polish_SettingsLayout_Strings.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Polish Tetapan: Susunan kad sekata & baiki semua teks terpotong") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Icon_AMOLED_Upgrade.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Naik taraf ikon NetPulse AI ke tema AMOLED Dark Tonal Minimalism") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
