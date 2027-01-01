@@ -62,6 +62,7 @@ data class PrivateDnsApplyResult(
  * Key safety guarantees:
  * - Graceful no-op on API < 28 (Android 8.x) or when permission is not granted.
  * - Pre-flight TLS handshake + hostname verification before changing system specifier.
+ * - Bounded auto-try probing (max 3 hosts, stops immediately on first reachable host).
  * - Saves user's original mode/specifier before the first modification for clean restore.
  * - Supports Wi-Fi captive portal ("off") and blocked port 853 ("opportunistic") fallback.
  */
@@ -316,37 +317,42 @@ class PrivateDnsManager(private val context: Context) {
         }
     }
 
+    /**
+     * Stops immediately upon finding the first reachable DoT host (bounded to max 3 attempts).
+     */
     suspend fun findFirstReachableHost(
         candidates: List<String>,
         timeoutMs: Int = DEFAULT_DOT_TIMEOUT_MS,
         excludeHost: String? = null
     ): DotProbeResult? {
         val excluded = excludeHost?.trim()?.lowercase()
-        for (candidate in candidates) {
-            val clean = candidate.trim().lowercase()
-            if (clean.isEmpty() || clean == excluded) continue
+        val boundedCandidates = candidates
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && it != excluded }
+            .distinct()
+            .take(MAX_DOT_PROBE_ATTEMPTS)
+
+        for (clean in boundedCandidates) {
             val res = probeDoTHostname(clean, timeoutMs)
             if (res.reachable) return res
         }
         return null
     }
 
+    /**
+     * Kept for compatibility; bounded to max 3 attempts and returns immediately on first reachable host
+     * to avoid unnecessary port 853 probe stalls.
+     */
     suspend fun findFastestReachableHost(
         candidates: List<String>,
         timeoutMs: Int = DEFAULT_DOT_TIMEOUT_MS,
         excludeHost: String? = null
     ): DotProbeResult? {
-        val excluded = excludeHost?.trim()?.lowercase()
-        var best: DotProbeResult? = null
-        for (candidate in candidates) {
-            val clean = candidate.trim().lowercase()
-            if (clean.isEmpty() || clean == excluded) continue
-            val res = probeDoTHostname(clean, timeoutMs)
-            if (res.reachable && (best == null || res.latencyMs < best.latencyMs)) {
-                best = res
-            }
-        }
-        return best
+        return findFirstReachableHost(
+            candidates = candidates,
+            timeoutMs = timeoutMs,
+            excludeHost = excludeHost
+        )
     }
 
     companion object {
@@ -358,6 +364,7 @@ class PrivateDnsManager(private val context: Context) {
         const val MODE_HOSTNAME = "hostname"
 
         const val DOT_PORT = 853
-        const val DEFAULT_DOT_TIMEOUT_MS = 1800
+        const val DEFAULT_DOT_TIMEOUT_MS = 1500
+        const val MAX_DOT_PROBE_ATTEMPTS = DnsPresets.MAX_DOT_AUTO_TRY_HOSTS
     }
 }

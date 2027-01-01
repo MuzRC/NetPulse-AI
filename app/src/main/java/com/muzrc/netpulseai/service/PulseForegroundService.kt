@@ -880,7 +880,7 @@ class PulseForegroundService : Service() {
             prevConsecutiveTimeouts >= 2 &&
             usedTargetIp != "-" &&
             settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID &&
-            DnsPresets.findByIp(usedTargetIp)?.dotHostname?.let { it != cleanCurrentHost } == true
+            DnsPresets.resolveDotHostForIp(usedTargetIp)?.let { it != cleanCurrentHost } == true
 
         val needsFailoverProbe = (didPing && !pingSuccess && consecutiveTimeouts >= 2) ||
             failoverRecoveredToDifferentIp
@@ -906,7 +906,7 @@ class PulseForegroundService : Service() {
         )
 
         if (needsFailoverProbe && didPing && !pingSuccess) {
-            val alt = privateDnsManager.findFastestReachableHost(
+            val alt = privateDnsManager.findFirstReachableHost(
                 candidates = candidates,
                 excludeHost = cleanCurrentHost.takeIf { it.isNotBlank() }
             )
@@ -1023,7 +1023,7 @@ class PulseForegroundService : Service() {
         val ordered = LinkedHashSet<String>()
         ordered.add(cleanOverride)
         ordered.addAll(base)
-        return ordered.toList()
+        return ordered.take(DnsPresets.MAX_DOT_AUTO_TRY_HOSTS)
     }
 
     private suspend fun updateDailyTraffic(

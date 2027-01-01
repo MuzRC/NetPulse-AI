@@ -27,9 +27,11 @@ data class DnsPreset(
 object DnsPresets {
     const val AUTO_FAILOVER_ID = "auto_failover"
     const val CUSTOM_DNS_ID = "custom_ip"
+    const val MAX_AUTO_TRY_SERVERS = 3
+    const val MAX_DOT_AUTO_TRY_HOSTS = 3
 
     val allPresets: List<DnsPreset> = listOf(
-        // 1. Primary MY / SG (Lowest Ping — also used in Auto Multi-DNS Failover)
+        // 1. Primary MY / SG (Lowest Ping)
         DnsPreset(
             id = "cloudflare",
             name = "Cloudflare",
@@ -124,22 +126,18 @@ object DnsPresets {
         )
     )
 
-    // Option A: Top 5 MY/SG Anycast servers for fast, reliable ping failover
+    // Lean 3-server MY/SG Anycast failover: Cloudflare, Google, Cloudflare Security (1.1.1.2)
     val autoFailoverTargets: List<String> = listOf(
         "1.1.1.1",
         "8.8.8.8",
-        "9.9.9.9",
-        "208.67.222.222",
-        "45.90.28.0"
+        "1.1.1.2"
     )
 
-    // Reliable DoT (port 853) hostnames for Android Private DNS auto-failover
+    // Lean 3-host DoT (port 853) failover matching autoFailoverTargets
     val dotFailoverHosts: List<String> = listOf(
         "one.one.one.one",
         "dns.google",
-        "dns.quad9.net",
-        "unfiltered.adguard-dns.com",
-        "p0.freedns.controld.com"
+        "security.cloudflare-dns.com"
     )
 
     private val ipv4Regex = Regex(
@@ -156,6 +154,14 @@ object DnsPresets {
     fun findByIp(ip: String): DnsPreset? {
         val trimmed = ip.trim()
         return allPresets.firstOrNull { it.primaryIp == trimmed || it.secondaryIp == trimmed }
+    }
+
+    fun resolveDotHostForIp(ip: String): String? {
+        val trimmed = ip.trim()
+        if (trimmed == "1.1.1.2" || trimmed == "1.0.0.2") {
+            return "security.cloudflare-dns.com"
+        }
+        return findByIp(trimmed)?.dotHostname
     }
 
     fun displayNameFor(selectedId: String, customIp: String): String {
@@ -205,7 +211,7 @@ object DnsPresets {
 
     /**
      * Ordered list of candidate DoT (port 853) hostnames for Private DNS switching.
-     * Always falls back to verified MY/SG DoT hostnames if a preset lacks DoT support.
+     * Capped to MAX_DOT_AUTO_TRY_HOSTS (3) to avoid prolonged probing delays.
      */
     fun resolveDotCandidates(
         selectedId: String,
@@ -221,16 +227,16 @@ object DnsPresets {
                 if (hasValidCustom) ordered.add(cleanCustom)
             }
             AUTO_FAILOVER_ID -> {
-                preferredIp?.let { findByIp(it)?.dotHostname }?.let { ordered.add(it) }
+                preferredIp?.let { resolveDotHostForIp(it) }?.let { ordered.add(it) }
             }
             else -> {
                 resolveDotHostname(selectedId, cleanCustom)?.let { ordered.add(it) }
-                preferredIp?.let { findByIp(it)?.dotHostname }?.let { ordered.add(it) }
+                preferredIp?.let { resolveDotHostForIp(it) }?.let { ordered.add(it) }
             }
         }
 
         ordered.addAll(dotFailoverHosts)
-        return ordered.toList()
+        return ordered.take(MAX_DOT_AUTO_TRY_HOSTS)
     }
 
     fun isValidIpv4(ip: String): Boolean = ipv4Regex.matches(ip.trim())

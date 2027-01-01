@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-01 (Naik Taraf Ikon Aplikasi AMOLED Dark Tonal Minimalism)
+Kemaskini Terakhir: 2027-01-01 (Pengurangan Port & Auto-Try DNS - 3 DNS Utama)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,7 +24,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Naik Taraf Ikon AMOLED]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Kurangkan Auto-Try DNS]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -50,19 +50,19 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │               ├── data
 │           │               │   ├── AppDao.kt
 │           │               │   ├── AppDatabase.kt
-│           │               │   ├── DnsPresets.kt
+│           │               │   ├── DnsPresets.kt           [DIUBAH - Kurangkan Auto-Try DNS]
 │           │               │   ├── Entities.kt
 │           │               │   ├── ErrorLogManager.kt
 │           │               │   └── UserPreferences.kt
 │           │               ├── network
 │           │               │   ├── AppUpdateManager.kt
-│           │               │   ├── LightweightPinger.kt
-│           │               │   ├── PrivateDnsManager.kt
+│           │               │   ├── LightweightPinger.kt    [DIUBAH - Kurangkan Auto-Try DNS]
+│           │               │   ├── PrivateDnsManager.kt    [DIUBAH - Kurangkan Auto-Try DNS]
 │           │               │   └── SystemSettingsManager.kt
 │           │               ├── service
 │           │               │   ├── BootReceiver.kt
 │           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt [DIUBAH - Fasa 1]
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Kurangkan Auto-Try DNS]
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── shizuku
 │           │               │   ├── ShellUserService.kt
@@ -105,21 +105,26 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - NAIK TARAF IKON AMOLED (NetPulse-AI_Icon_AMOLED_Upgrade.zip)]
+[REKOD PERUBAHAN FAIL - PENGURANGAN PORT & AUTO-TRY DNS (NetPulse-AI_Kurangkan_AutoTry_DNS.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
-- DIUBAH (4 fail):
-  * app/src/main/res/drawable/ic_launcher_background.xml:
-    - Tukar latar biru tua lama (#071324 -> #0C1E35 -> #122B4A) kepada gradasi AMOLED Dark Tonal (#000000 -> #0D1117 -> #161B22).
-    - Tambah cahaya lembut radial glow Electric Cyan (#00E5FF) di tengah (radius 42) dan selaraskan grid radar halus (radius 37 & 25).
-  * app/src/main/res/drawable/ic_launcher_foreground.xml:
-    - Kekalkan identiti asal NetPulse AI (cincin radar luar, lengkok isyarat AI, garisan denyutan pulse, titik nod aktif, dan bintang AI).
-    - Naik taraf garisan denyutan pulse kepada gradasi mendatar Electric Cyan (#00E5FF) -> Neon Green (#00E676) dengan lapisan glow lembut di belakang.
-    - Kuatkan kesan cahaya titik nod aktif menggunakan aura radial Neon Green (#00E676) + teras cahaya halus (#E0FFF0).
-    - Kemaskan skala & kedudukan keseluruhan ke dalam zon selamat adaptive icon (radius luar 26.5dp dalam viewport 108dp) supaya tidak terpotong atau rapat tepi pada mana-mana mask launcher.
-  * app/src/main/res/drawable/ic_launcher_monochrome.xml:
-    - Selaraskan laluan vektor (cincin radar, garisan pulse, titik nod, dan bintang AI) dengan skala zon selamat baharu supaya tajam pada Themed Icons dan bar status.
-  * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Termux).
+- DIUBAH (5 fail):
+  * app/src/main/java/com/muzrc/netpulseai/data/DnsPresets.kt:
+    - Kurangkan autoFailoverTargets daripada 5 kepada 3 DNS utama: 1.1.1.1 (Cloudflare), 8.8.8.8 (Google), dan 1.1.1.2 (Cloudflare Security).
+    - Kurangkan dotFailoverHosts daripada 5 kepada 3 hos DoT sepadan: one.one.one.one, dns.google, dan security.cloudflare-dns.com.
+    - Tambah pemalar MAX_AUTO_TRY_SERVERS = 3 & MAX_DOT_AUTO_TRY_HOSTS = 3 serta pemetaan resolveDotHostForIp() supaya 1.1.1.2 / 1.0.0.2 dipetakan terus ke security.cloudflare-dns.com.
+    - Hadkan senarai output resolveDotCandidates() kepada maksimum 3 hos sahaja.
+  * app/src/main/java/com/muzrc/netpulseai/network/LightweightPinger.kt:
+    - Buang auto-fallback TCP Port 53 daripada mod UDP_LIGHTWEIGHT supaya setiap IP hanya membuat 1 cubaan protokol sahaja (UDP 53 atau TCP 53 mengikut pilihan pengguna).
+    - Hadkan pingWithFailover() kepada maksimum 3 IP unik (mengurangkan cubaan terburuk daripada 10 cubaan / ~11s kepada 3 cubaan / ~3.6s).
+  * app/src/main/java/com/muzrc/netpulseai/network/PrivateDnsManager.kt:
+    - Hadkan probing Private DNS Port 853 (findFirstReachableHost & findFastestReachableHost) kepada maksimum 3 hos unik dan berhenti serta-merta sebaik hos pertama berjaya dicapai.
+    - Laraskan DEFAULT_DOT_TIMEOUT_MS daripada 1800ms kepada 1500ms supaya fallback Wi-Fi lebih pantas apabila Port 853 disekat.
+  * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt:
+    - Guna DnsPresets.resolveDotHostForIp() untuk menyokong pemetaan automatik 1.1.1.2 -> security.cloudflare-dns.com.
+    - Tukar failover Private DNS daripada findFastestReachableHost() kepada findFirstReachableHost() supaya berhenti serta-merta pada hos pertama yang responsif.
+    - Hadkan buildOrderedDotCandidates() kepada maksimum 3 hos (MAX_DOT_AUTO_TRY_HOSTS).
+  * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Terminal & Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
 - DISAHKAN UTUH (TIADA PERUBAHAN PADA KOD KEMASKINI): Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal lengkap dengan semua keadaan UpdateDownloadState & UpdateCheckUiState: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku, serta fallback selamat PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + reopenInstallerFromStuckState untuk mengelakkan install freeze.
@@ -129,18 +134,26 @@ REKOD STATUS KERJA (PERATURAN #7)
 ================================================================================
 [SUDAH DILAKSANAKAN]
 - Pembersihan Penuh AI Pattern & AI Tuning (3 tab: Utama, Data, Tetapan; Room v2 MIGRATION_1_2).
-- Fasa 1–3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
+- Fasa 1-3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
 - Polish Susunan Tetapan & Baiki 6 Label Terpotong (NetPulse-AI_Polish_SettingsLayout_Strings.zip).
-- NAIK TARAF IKON APLIKASI AMOLED DARK TONAL MINIMALISM (SIAP - NetPulse-AI_Icon_AMOLED_Upgrade.zip):
-  * Kemaskini 3 fail drawable adaptive icon (background, foreground, monochrome) selaras 100% dengan palet AMOLED Dark Tonal Minimalism dan zon selamat launcher.
+- Naik Taraf Ikon Aplikasi AMOLED Dark Tonal Minimalism (NetPulse-AI_Icon_AMOLED_Upgrade.zip).
+- PENGURANGAN PORT & AUTO-TRY DNS (SIAP - NetPulse-AI_Kurangkan_AutoTry_DNS.zip):
+  * Kecilkan auto-failover kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2) + DoT sepadan (one.one.one.one, dns.google, security.cloudflare-dns.com).
+  * Buang auto-fallback TCP 53 dalam mod UDP (1 protokol = 1 cubaan per IP).
+  * Hadkan probing Port 853 kepada maksimum 3 hos dan berhenti awal pada hos pertama yang boleh dicapai.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Icon_AMOLED_Upgrade.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main.
+- Ekstrak NetPulse-AI_Kurangkan_AutoTry_DNS.zip ke ~/NetPulse-AI, commit, pull --rebase, dan push ke main.
 
 [DALAM PERANCANGAN]
-- Bina & pasang APK release baharu daripada GitHub Actions, kemudian sahkan paparan ikon AMOLED baharu (termasuk Themed Icons jika diaktifkan) dan susunan Settings yang sekata dalam kedua-dua bahasa English dan Melayu.
+- Bina & pasang APK release baharu daripada GitHub Actions, kemudian uji kelajuan failover ping Port 53 (1.1.1.1 -> 8.8.8.8 -> 1.1.1.2) serta Private DNS Port 853 (one.one.one.one -> dns.google -> security.cloudflare-dns.com) pada rangkaian 4G dan Wi-Fi.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (UNZIP IKON AMOLED + PULL, REBASE & PUSH TANPA ERROR)
+ARAHAN PANTAS TERMINAL LINUX MINT (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Icon_AMOLED_Upgrade.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Naik taraf ikon NetPulse AI ke tema AMOLED Dark Tonal Minimalism") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o ~/Downloads/NetPulse-AI_Kurangkan_AutoTry_DNS.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kurangkan port & auto-try DNS kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+
+================================================================================
+ARAHAN PANTAS TERMUX (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
+================================================================================
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Kurangkan_AutoTry_DNS.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kurangkan port & auto-try DNS kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

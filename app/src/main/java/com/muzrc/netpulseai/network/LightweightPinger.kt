@@ -37,17 +37,17 @@ data class DnsBenchmarkResult(
 
 /**
  * Ultra-Lightweight Ping Engine (Pure Kotlin / java.net):
- * - UDP Zero-Payload/Minimal DNS Root Query (17-byte payload to port 53)
- * - Lightweight TCP SYN Handshake to port 53
- * - Supports 5-IP Auto Multi-DNS Failover (1.2s fast timeout) & One-Tap Benchmark
+ * - Single-protocol attempt per IP on Port 53 (no automatic UDP -> TCP fallback retry)
+ * - UDP Minimal DNS Root Query (17-byte payload to port 53) or TCP SYN Handshake to port 53
+ * - Lean 3-IP Auto Multi-DNS Failover (1.1.1.1, 8.8.8.8, 1.1.1.2) & One-Tap Benchmark
  */
 class LightweightPinger(private val context: Context? = null) {
 
     companion object {
         private const val DNS_PORT = 53
         private const val DEFAULT_TIMEOUT_MS = 1200
-        private const val TCP_FALLBACK_TIMEOUT_MS = 1000
         private const val BENCHMARK_TIMEOUT_MS = 1200
+        private const val MAX_AUTO_FAILOVER_TRIES = DnsPresets.MAX_AUTO_TRY_SERVERS
         private const val UDP_IP_HEADER_BYTES = 28L
         private const val TCP_HANDSHAKE_ESTIMATE_BYTES = 120L
 
@@ -81,7 +81,14 @@ class LightweightPinger(private val context: Context? = null) {
         protocol: PingProtocol,
         timeoutMs: Int = DEFAULT_TIMEOUT_MS
     ): PingResult = withContext(Dispatchers.IO) {
-        val candidates = if (targetIps.isNotEmpty()) targetIps else DnsPresets.autoFailoverTargets
+        val rawCandidates = if (targetIps.isNotEmpty()) targetIps else DnsPresets.autoFailoverTargets
+        val candidates = rawCandidates
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(MAX_AUTO_FAILOVER_TRIES)
+            .ifEmpty { DnsPresets.autoFailoverTargets.take(MAX_AUTO_FAILOVER_TRIES) }
+
         var lastResult: PingResult? = null
         var totalSent = 0L
         var totalRecv = 0L
@@ -118,23 +125,7 @@ class LightweightPinger(private val context: Context? = null) {
         timeoutMs: Int = DEFAULT_TIMEOUT_MS
     ): PingResult = withContext(Dispatchers.IO) {
         when (protocol) {
-            PingProtocol.UDP_LIGHTWEIGHT -> {
-                val udpResult = pingUdpDns(ip, timeoutMs)
-                if (udpResult.success) {
-                    udpResult
-                } else {
-                    // Fast TCP fallback if local ISP/router filters UDP root queries
-                    val tcpFallback = pingTcpPort53(ip, minOf(timeoutMs, TCP_FALLBACK_TIMEOUT_MS))
-                    if (tcpFallback.success) {
-                        tcpFallback.copy(
-                            bytesSent = udpResult.bytesSent + tcpFallback.bytesSent,
-                            bytesReceived = udpResult.bytesReceived + tcpFallback.bytesReceived
-                        )
-                    } else {
-                        udpResult
-                    }
-                }
-            }
+            PingProtocol.UDP_LIGHTWEIGHT -> pingUdpDns(ip, timeoutMs)
             PingProtocol.TCP_SYN -> pingTcpPort53(ip, timeoutMs)
         }
     }
