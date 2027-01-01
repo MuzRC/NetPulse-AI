@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-01 (SIAP Fasa 3/3: Rombakan Penuh AMOLED Dark Tonal + Bugfix Trafik)
+Kemaskini Terakhir: 2027-01-01 (Hotfix AAPT2 strings.xml selepas Fasa 1-3 AMOLED)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,7 +24,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Fasa 3]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Hotfix AAPT2]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -89,10 +89,10 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
 │               ├── values
-│               │   ├── strings.xml                         [DIUBAH - Fasa 2: Teks EN Lengkap]
+│               │   ├── strings.xml                         [DIUBAH - Hotfix AAPT2: Escape 5 tanda ']
 │               │   └── themes.xml
 │               ├── values-ms
-│               │   └── strings.xml                         [DIUBAH - Fasa 2: Teks MS Lengkap]
+│               │   └── strings.xml                         [DIUBAH - Hotfix AAPT2: Escape 1 tanda ']
 │               └── xml
 │                   └── file_paths.xml
 ├── build.gradle.kts
@@ -105,49 +105,34 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - FASA 3 (NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip)]
+[REKOD PERUBAHAN FAIL - HOTFIX AAPT2 (NetPulse-AI_Hotfix_StringsAAPT2.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
-- DIUBAH (2 fail — tiada fail Fasa 1 & Fasa 2 dijana semula):
-  * app/src/main/java/com/muzrc/netpulseai/ui/screens/SettingsScreen.kt:
-    - Rombak penuh kepada AMOLED Dark Tonal Minimalism (TonalDarkCard, StatusPillBadge berdenyut, AnimatedVisibility progressive disclosure).
-    - Kad Target DNS, Kawalan WSS, dan ciri Shell Shizuku dilipat rapi dan mengembang licin bila diketik (pendekkan scroll jauh daripada 7 skrin kepada paparan ringkas).
-    - Kad System Private DNS (DoT) meletakkan suis induk sebaris tajuk dan melipat pilihan dalaman secara automatik apabila OFF.
-    - Kad Background & System Permissions auto-lipat menjadi 1 bar status ringkas ('3/4 Sedia' / '4/4 Sedia') apabila kebenaran utama telah lengkap.
-    - Semua slider besar diganti kepada CompactStepperRow (Had Suhu, Had Eco Bateri, Sela Puncak 4G, Bertenang Tukar DoT, Bertenang Reset Radio).
-    - Pilihan Protokol Ping, Tema Paparan, dan Bahasa Aplikasi ditukar kepada SegmentedPillRow.
-    - Baiki butang terpotong ('1-Tap Auto-Grant (W...' -> '1-Tap Auto-Grant' / 'Auto-Izin 1-Klik' 1 baris kemas).
-    - Penerangan teknikal panjang dipindahkan ke ikon '?' terapung (InfoHelpIconButton).
-    - Kekalkan 100% aliran butang Kemaskini Aplikasi Manual (Seksyen 4A) dan naik taraf ErrorLogViewerDialog kepada tema AMOLED bertona.
-  * PANDUAN_HANDOFF_AI.txt (rekod lengkap Fasa 1–3 dan arahan gabung ekstrak + push Termux).
+- DIUBAH (3 fail sahaja — semua fail Kotlin Fasa 1–3 kekal utuh tanpa dijana semula):
+  * app/src/main/res/values/strings.xml (pulihkan aksara pelarian ' pada 5 kunci: msg_allow_unknown_sources, perm_banner_desc, traffic_subtitle, settings_perm_needed, perm_battery_denied_sub).
+  * app/src/main/res/values-ms/strings.xml (pulihkan aksara pelarian ' pada 1 kunci: msg_allow_unknown_sources).
+  * PANDUAN_HANDOFF_AI.txt (rekod hotfix AAPT2 dan arahan Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
-- DISAHKAN UTUH SELEPAS ROMBAKAN FASA 3: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A mengekalkan semua 6 keadaan UpdateDownloadState dan 5 keadaan UpdateCheckUiState, termasuk:
-  1. Muat turun latar belakang berterusan walaupun skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK).
-  2. Pengesahan saiz & SHA-256 sebelum pemasangan.
-  3. Pemasangan automatik senyap melalui Shizuku (ParcelFileDescriptor) apabila tersedia, dan fallback selamat kepada PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + butang buka semula pemasang (reopenInstallerFromStuckState) untuk mengelakkan install freeze.
+- DISAHKAN UTUH: Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A mengekalkan semua 6 keadaan UpdateDownloadState dan 5 keadaan UpdateCheckUiState: muat turun latar belakang berterusan walaupun skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku (ParcelFileDescriptor), serta fallback selamat ke PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + butang buka semula pemasang untuk mengelakkan install freeze.
 
 ================================================================================
 REKOD STATUS KERJA (PERATURAN #7)
 ================================================================================
 [SUDAH DILAKSANAKAN]
 - Pembersihan Penuh AI Pattern & AI Tuning (3 tab: Utama, Data, Tetapan; Room v2 MIGRATION_1_2).
-- FASA 1/3 (SIAP - NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip):
-  * Baiki bug kiraan Mobile Data melebihi Total Device (SensorMonitor.kt & PulseForegroundService.kt).
-  * Palet True Black AMOLED (#000000) & 7 komponen UI Kit universal (Color.kt, Theme.kt, CommonWidgets.kt).
-- FASA 2/3 (SIAP - NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip):
-  * Dwibahasa strings.xml (EN & MS) lengkap 445 kunci sepadan.
-  * Naik taraf MainActivity.kt (bar navigasi Electric Cyan + ikon kalendar arkib), DashboardScreen.kt, dan DataTrafficScreen.kt (Arkib Kalendar & baiki teks terpotong).
-- FASA 3/3 (SIAP - NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip):
-  * Rombak penuh SettingsScreen.kt dengan progressive disclosure, auto-lipat kebenaran, CompactStepperRow, SegmentedPillRow, ikon '?' terapung, dan semakan utuh kemas kini manual.
+- FASA 1/3 (NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip): Baiki bug kiraan Mobile Data melebihi Total Device (SensorMonitor.kt & PulseForegroundService.kt) + palet True Black AMOLED (#000000) & 7 komponen UI Kit (Color.kt, Theme.kt, CommonWidgets.kt).
+- FASA 2/3 (NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip): Dwibahasa EN/MS + naik taraf MainActivity.kt, DashboardScreen.kt & DataTrafficScreen.kt (termasuk Arkib Kalendar Data & baiki teks terpotong).
+- FASA 3/3 (NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip): Rombak penuh SettingsScreen.kt dengan progressive disclosure, auto-lipat kebenaran, CompactStepperRow, SegmentedPillRow & ikon '?' terapung.
+- HOTFIX AAPT2 (NetPulse-AI_Hotfix_StringsAAPT2.zip): Baiki 6 tanda koma atas tanpa escape (') dalam strings.xml EN & MS yang menyebabkan ralat :app:mergeReleaseResources.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ketiga-tiga fail ZIP (Fasa 1, Fasa 2, Fasa 3) mengikut urutan ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke GitHub untuk bina APK release baharu.
+- Ekstrak NetPulse-AI_Hotfix_StringsAAPT2.zip ke ~/NetPulse-AI di Termux, commit, pull --rebase, dan push ke main supaya GitHub Actions berjaya bina APK release v1.0.41+.
 
 [DALAM PERANCANGAN]
-- Pasang APK release baharu hasil binaan GitHub Actions (atau melalui butang kemas kini manual dalam aplikasi), sahkan paparan AMOLED Dark Tonal pada semua 3 tab, semak Arkib Kalendar di tab Data, dan sahkan angka Mobile Data + Wi-Fi == Total Device kembali konsisten.
+- Pasang APK release baharu dari GitHub Actions (atau melalui kemas kini manual dalam aplikasi), uji paparan AMOLED Dark Tonal pada semua 3 tab, uji Arkib Kalendar di tab Data, dan sahkan angka Mobile Data + Wi-Fi == Total Device kembali tepat.
 
 ================================================================================
-ARAHAN PANTAS TERMUX (EKSTRAK FASA 1 + 2 + 3 SEKALI GUS + PULL, REBASE & PUSH)
+ARAHAN PANTAS TERMUX (UNZIP HOTFIX + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Fasa1_BugfixTrafik_UiKitAMOLED.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_Fasa2_Navigasi_Home_Data_Strings.zip -d . && unzip -o /sdcard/Download/NetPulse-AI_Fasa3_SettingsScreen_AMOLED.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Rombakan AMOLED Dark Tonal Minimalism (Fasa 1-3) & baiki bug kiraan data mobile") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Hotfix_StringsAAPT2.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Hotfix AAPT2: Baiki escape koma atas dalam strings.xml EN & MS") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"

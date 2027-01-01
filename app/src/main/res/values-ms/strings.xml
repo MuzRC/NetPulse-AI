@@ -178,7 +178,7 @@
     <string name="msg_service_error">Ralat servis</string>
     <string name="msg_apk_not_found_log">Fail APK yang disahkan tidak ditemui dalam cache</string>
     <string name="msg_apk_not_found">Fail APK tidak ditemui dalam cache. Sila muat turun semula.</string>
-    <string name="msg_allow_unknown_sources">Sila benarkan 'Pasang apl tidak diketahui' untuk NetPulse AI terlebih dahulu.</string>
+    <string name="msg_allow_unknown_sources">Sila benarkan \'Pasang apl tidak diketahui\' untuk NetPulse AI terlebih dahulu.</string>
     <string name="msg_open_installer_failed">Gagal membuka pemasang APK sistem.</string>
     <string name="msg_language_updated">Bahasa dikemaskini.</string>
 
