@@ -516,4 +516,13 @@
     <string name="btn_pdns_sync_short">Sync DoT</string>
     <string name="btn_pdns_restore_short">Restore</string>
     <string name="pdns_live_compact_fmt">Mode: %1$s • %2$s</string>
+
+    <!-- Hotspot Guard Notification & Dashboard Indicators -->
+    <string name="notif_hotspot_guard_badge">Hotspot Guard</string>
+    <string name="notif_pulse_content_hotspot">Hotspot Guard • Ping: %1$s • %2$s • %3$s (%4$ds)</string>
+    <string name="notif_hotspot_guard_expanded">Hotspot Guard active — radio reset &amp; power savers paused.</string>
+    <string name="dash_hotspot_guard_active">Hotspot Guard</string>
+    <string name="hotspot_guard_banner_title">Hotspot Guard Active</string>
+    <string name="hotspot_guard_banner_desc">Radio reset &amp; power savers paused while Hotspot is on.</string>
+    <string name="hotspot_guard_badge_active">Active</string>
 </resources>

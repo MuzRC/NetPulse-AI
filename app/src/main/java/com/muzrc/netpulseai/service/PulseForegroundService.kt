@@ -97,7 +97,8 @@ data class PulseLiveStatus(
     val wifiLinkSpeedMbps: Int = -1,
     val sessionRadioRecoveries: Int = 0,
     val systemPowerTweakActive: Boolean = false,
-    val dataSaverAppliedByApp: Boolean = false
+    val dataSaverAppliedByApp: Boolean = false,
+    val hotspotGuardActive: Boolean = false
 )
 
 class PulseForegroundService : Service() {
@@ -171,13 +172,25 @@ class PulseForegroundService : Service() {
                 ACTION_WIFI_AP_STATE_CHANGED -> {
                     val apState = intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1)
                     when (apState) {
+                        1,
                         SystemSettingsManager.WIFI_AP_STATE_ENABLING,
                         SystemSettingsManager.WIFI_AP_STATE_ENABLED -> {
                             hotspotEnablingHintMillis = System.currentTimeMillis()
+                            if (_liveStatus.value.isRunning && !_liveStatus.value.hotspotGuardActive) {
+                                val updated = _liveStatus.value.copy(hotspotGuardActive = true)
+                                _liveStatus.value = updated
+                                notificationManager.notify(NOTIFICATION_ID, buildNotification(updated))
+                            }
                         }
+                        0,
                         WIFI_AP_STATE_DISABLING,
                         SystemSettingsManager.WIFI_AP_STATE_DISABLED -> {
                             hotspotEnablingHintMillis = 0L
+                            if (_liveStatus.value.isRunning && _liveStatus.value.hotspotGuardActive) {
+                                val updated = _liveStatus.value.copy(hotspotGuardActive = false)
+                                _liveStatus.value = updated
+                                notificationManager.notify(NOTIFICATION_ID, buildNotification(updated))
+                            }
                         }
                     }
                     wakeChannel.trySend(Unit)
@@ -278,6 +291,7 @@ class PulseForegroundService : Service() {
         appAppliedDataSaver = false
         origDataSaverState = null
         systemPowerTweakActive = false
+        hotspotEnablingHintMillis = 0L
 
         CoroutineScope(Dispatchers.IO).launch {
             if (shouldRestoreDataSaver && ShizukuBridge.isReady()) {
@@ -310,7 +324,8 @@ class PulseForegroundService : Service() {
             shizukuPermGranted = shizukuSnap.permissionGranted,
             shizukuServiceBound = shizukuSnap.serviceBound,
             systemPowerTweakActive = false,
-            dataSaverAppliedByApp = false
+            dataSaverAppliedByApp = false,
+            hotspotGuardActive = false
         )
         serviceScope.cancel()
         super.onDestroy()
@@ -554,7 +569,8 @@ class PulseForegroundService : Service() {
                         wifiLinkSpeedMbps = sensor.wifiLinkSpeedMbps,
                         sessionRadioRecoveries = sessionRadioRecoveries,
                         systemPowerTweakActive = systemPowerTweakActive,
-                        dataSaverAppliedByApp = appAppliedDataSaver
+                        dataSaverAppliedByApp = appAppliedDataSaver,
+                        hotspotGuardActive = hotspotActive
                     )
                     _liveStatus.value = newStatus
                     notificationManager.notify(NOTIFICATION_ID, buildNotification(newStatus))
@@ -1148,15 +1164,25 @@ class PulseForegroundService : Service() {
         val stateShort = locCtx.getString(status.engineState.shortLabelRes)
         val netLabel = status.networkTechLabel.ifBlank { locCtx.getString(status.networkKind.labelRes) }
         val title = locCtx.getString(R.string.notif_pulse_title, stateShort)
-        val content = locCtx.getString(
-            R.string.notif_pulse_content,
-            pingText,
-            tempText,
-            netLabel,
-            status.nextIntervalSec
-        )
+        val content = if (status.hotspotGuardActive) {
+            locCtx.getString(
+                R.string.notif_pulse_content_hotspot,
+                pingText,
+                tempText,
+                netLabel,
+                status.nextIntervalSec
+            )
+        } else {
+            locCtx.getString(
+                R.string.notif_pulse_content,
+                pingText,
+                tempText,
+                netLabel,
+                status.nextIntervalSec
+            )
+        }
 
-        return NotificationCompat.Builder(this, NetPulseApp.CHANNEL_PULSE_SERVICE)
+        val builder = NotificationCompat.Builder(this, NetPulseApp.CHANNEL_PULSE_SERVICE)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(content)
@@ -1166,7 +1192,15 @@ class PulseForegroundService : Service() {
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(0, locCtx.getString(R.string.notif_action_stop), stopIntent)
-            .build()
+
+        if (status.hotspotGuardActive) {
+            val expandedText = "$content\n${locCtx.getString(R.string.notif_hotspot_guard_expanded)}"
+            builder
+                .setSubText(locCtx.getString(R.string.notif_hotspot_guard_badge))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
+        }
+
+        return builder.build()
     }
 
     private fun registerSystemObservers() {

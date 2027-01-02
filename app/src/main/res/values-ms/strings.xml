@@ -516,4 +516,13 @@
     <string name="btn_pdns_sync_short">Selaras DoT</string>
     <string name="btn_pdns_restore_short">Pulih Asal</string>
     <string name="pdns_live_compact_fmt">Mod: %1$s • %2$s</string>
+
+    <!-- Penunjuk Hotspot Guard pada Notifikasi & Papan Pemuka -->
+    <string name="notif_hotspot_guard_badge">Hotspot Guard</string>
+    <string name="notif_pulse_content_hotspot">Hotspot Guard • Ping: %1$s • %2$s • %3$s (%4$ds)</string>
+    <string name="notif_hotspot_guard_expanded">Hotspot Guard aktif — reset radio &amp; penjimat kuasa ditangguh.</string>
+    <string name="dash_hotspot_guard_active">Hotspot Guard</string>
+    <string name="hotspot_guard_banner_title">Hotspot Guard Aktif</string>
+    <string name="hotspot_guard_banner_desc">Reset radio &amp; penjimat kuasa ditangguh semasa Hotspot hidup.</string>
+    <string name="hotspot_guard_badge_active">Aktif</string>
 </resources>

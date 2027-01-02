@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -308,6 +309,54 @@ fun DashboardScreen(
             }
         }
 
+        // Hotspot Guard Live Status Banner (Auto-Appears While Wi-Fi Hotspot Is On)
+        if (status.isRunning && status.hotspotGuardActive) {
+            item {
+                TonalDarkCard(
+                    accentColor = StatusWarningAmber,
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WifiTethering,
+                            contentDescription = null,
+                            tint = StatusWarningAmber,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.hotspot_guard_banner_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = StatusWarningAmber,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(R.string.hotspot_guard_banner_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        StatusPillBadge(
+                            text = stringResource(R.string.hotspot_guard_badge_active),
+                            accentColor = StatusWarningAmber,
+                            pulsing = true
+                        )
+                    }
+                }
+            }
+        }
+
         // Main Engine Status Card (TonalDarkCard + Pulsing StatusPillBadge + Gradient CTA)
         item {
             TonalDarkCard(
@@ -389,14 +438,22 @@ fun DashboardScreen(
                     }
                 }
 
-                // Compact Capability Chips (Private DNS, Shizuku, Power Guard)
+                // Compact Capability Chips (Private DNS, Shizuku, Power Guard, Hotspot Guard)
                 val showPdnsTag = settings.autoPrivateDnsEnabled && effectivePdnsSupported && effectivePdnsPerm
-                if (showPdnsTag || effectiveShizukuReady || status.systemPowerTweakActive) {
+                val showHotspotChip = status.isRunning && status.hotspotGuardActive
+                if (showPdnsTag || effectiveShizukuReady || status.systemPowerTweakActive || showHotspotChip) {
                     Spacer(modifier = Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (showHotspotChip) {
+                            DashboardMicroChip(
+                                icon = Icons.Rounded.WifiTethering,
+                                text = stringResource(R.string.dash_hotspot_guard_active),
+                                accentColor = StatusWarningAmber
+                            )
+                        }
                         if (showPdnsTag) {
                             val strictActive = effectivePdnsMode == PrivateDnsManager.MODE_HOSTNAME &&
                                 effectivePdnsHost.isNotBlank()
