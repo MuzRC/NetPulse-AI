@@ -156,12 +156,30 @@ class PulseForegroundService : Service() {
     private var origDataSaverState: Boolean? = null
     private var systemPowerTweakActive: Boolean = false
 
+    // Hotspot Guard runtime hint (covers brief enabling transition before Settings.Global updates)
+    @Volatile
+    private var hotspotEnablingHintMillis: Long = 0L
+
     private val screenAndDozeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_ON,
                 Intent.ACTION_SCREEN_OFF,
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
+                    wakeChannel.trySend(Unit)
+                }
+                ACTION_WIFI_AP_STATE_CHANGED -> {
+                    val apState = intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1)
+                    when (apState) {
+                        SystemSettingsManager.WIFI_AP_STATE_ENABLING,
+                        SystemSettingsManager.WIFI_AP_STATE_ENABLED -> {
+                            hotspotEnablingHintMillis = System.currentTimeMillis()
+                        }
+                        WIFI_AP_STATE_DISABLING,
+                        SystemSettingsManager.WIFI_AP_STATE_DISABLED -> {
+                            hotspotEnablingHintMillis = 0L
+                        }
+                    }
                     wakeChannel.trySend(Unit)
                 }
             }
@@ -241,6 +259,7 @@ class PulseForegroundService : Service() {
             forcePrivateDnsSync = true
             cachedTelemetry = null
             lastTelemetryFetchMillis = 0L
+            hotspotEnablingHintMillis = 0L
             serviceScope.launch {
                 prefsRepo.setServiceEnabled(true)
             }
@@ -298,6 +317,12 @@ class PulseForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun isHotspotCurrentlyActive(nowMillis: Long): Boolean {
+        val hintActive = hotspotEnablingHintMillis > 0L &&
+            (nowMillis - hotspotEnablingHintMillis) < HOTSPOT_ENABLING_HINT_MS
+        return hintActive || systemSettingsManager.isHotspotActive()
+    }
 
     private suspend fun restoreTransientPowerTweaksOnStop() {
         runCatching {
@@ -444,8 +469,10 @@ class PulseForegroundService : Service() {
                     }
 
                     val nowAfterPing = System.currentTimeMillis()
+                    val hotspotActive = isHotspotCurrentlyActive(nowAfterPing)
 
                     // Optional Shizuku Real Radio Recovery when connection is truly stalled
+                    // Automatically deferred while Wi-Fi Hotspot is active to prevent dropping tethering
                     evaluateShizukuRadioRecovery(
                         sensor = sensor,
                         settings = settings,
@@ -453,15 +480,18 @@ class PulseForegroundService : Service() {
                         didPing = didPing,
                         pingSuccess = pingSuccess,
                         shizukuReady = shizukuStatus.isReady,
+                        hotspotActive = hotspotActive,
                         nowMillis = nowAfterPing
                     )
 
                     // Optional extended WRITE_SECURE_SETTINGS & Shizuku Data Saver power controls
+                    // Hotspot-sensitive controls are automatically deferred & restored while Hotspot is active
                     evaluateExtendedSystemTweaks(
                         sensor = sensor,
                         settings = settings,
                         engineState = decision.state,
-                        shizukuReady = shizukuStatus.isReady
+                        shizukuReady = shizukuStatus.isReady,
+                        hotspotActive = hotspotActive
                     )
 
                     // Optional system Private DNS auto-switch / Wi-Fi port 853 fallback
@@ -618,8 +648,10 @@ class PulseForegroundService : Service() {
         didPing: Boolean,
         pingSuccess: Boolean,
         shizukuReady: Boolean,
+        hotspotActive: Boolean,
         nowMillis: Long
     ) {
+        if (hotspotActive) return
         if (!settings.shizukuZombieRecoveryEnabled || !shizukuReady) return
         if (!didPing || pingSuccess) return
         if (!sensor.isScreenOn || !sensor.isNetworkConnected) return
@@ -653,7 +685,8 @@ class PulseForegroundService : Service() {
         sensor: SensorSnapshot,
         settings: NetPulseSettings,
         engineState: EngineState,
-        shizukuReady: Boolean
+        shizukuReady: Boolean,
+        hotspotActive: Boolean
     ) {
         val isSleepingOrEco = engineState == EngineState.AI_SLEEP ||
             engineState == EngineState.DOZE_SLEEP ||
@@ -665,7 +698,8 @@ class PulseForegroundService : Service() {
 
         if (systemSettingsManager.hasPermission()) {
             if (settings.wssManageMobileDataAlwaysOn) {
-                val shouldKeepRadioStandby = !(sensor.networkKind == NetworkKind.WIFI || isSleepingOrEco)
+                val shouldKeepRadioStandby = hotspotActive ||
+                    !(sensor.networkKind == NetworkKind.WIFI || isSleepingOrEco)
                 systemSettingsManager.setMobileDataAlwaysOnManaged(shouldKeepRadioStandby, prefsRepo)
                 if (!shouldKeepRadioStandby) anyPowerTweak = true
             }
@@ -677,7 +711,7 @@ class PulseForegroundService : Service() {
             }
 
             if (settings.wssThermalBatterySaverEnabled) {
-                val enableLowPower = isThermalOrEco && !sensor.isCharging
+                val enableLowPower = !hotspotActive && isThermalOrEco && !sensor.isCharging
                 systemSettingsManager.applyThermalOrBatteryLowPower(
                     shouldEnable = enableLowPower,
                     isCharging = sensor.isCharging,
@@ -694,7 +728,7 @@ class PulseForegroundService : Service() {
         }
 
         if (settings.shizukuDataSaverOnSleepEnabled && shizukuReady) {
-            val shouldRestrict = isSleepingOrEco && !sensor.isCharging
+            val shouldRestrict = !hotspotActive && isSleepingOrEco && !sensor.isCharging
             if (shouldRestrict && !appAppliedDataSaver) {
                 val current = ShizukuBridge.isRestrictBackgroundEnabled()
                 if (current == false) {
@@ -880,7 +914,7 @@ class PulseForegroundService : Service() {
             prevConsecutiveTimeouts >= 2 &&
             usedTargetIp != "-" &&
             settings.selectedDnsId == DnsPresets.AUTO_FAILOVER_ID &&
-            DnsPresets.resolveDotHostForIp(usedTargetIp)?.let { it != cleanCurrentHost } == true
+            DnsPresets.findByIp(usedTargetIp)?.dotHostname?.let { it != cleanCurrentHost } == true
 
         val needsFailoverProbe = (didPing && !pingSuccess && consecutiveTimeouts >= 2) ||
             failoverRecoveredToDifferentIp
@@ -906,7 +940,7 @@ class PulseForegroundService : Service() {
         )
 
         if (needsFailoverProbe && didPing && !pingSuccess) {
-            val alt = privateDnsManager.findFirstReachableHost(
+            val alt = privateDnsManager.findFastestReachableHost(
                 candidates = candidates,
                 excludeHost = cleanCurrentHost.takeIf { it.isNotBlank() }
             )
@@ -1023,7 +1057,7 @@ class PulseForegroundService : Service() {
         val ordered = LinkedHashSet<String>()
         ordered.add(cleanOverride)
         ordered.addAll(base)
-        return ordered.take(DnsPresets.MAX_DOT_AUTO_TRY_HOSTS)
+        return ordered.toList()
     }
 
     private suspend fun updateDailyTraffic(
@@ -1140,6 +1174,7 @@ class PulseForegroundService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+            addAction(ACTION_WIFI_AP_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -1202,6 +1237,10 @@ class PulseForegroundService : Service() {
         private const val TELEMETRY_INTERVAL_ACTIVE_MS = 20_000L
         private const val TELEMETRY_INTERVAL_IDLE_MS = 90_000L
         private const val RADIO_RECOVERY_TIMEOUT_THRESHOLD = 4
+        private const val ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
+        private const val EXTRA_WIFI_AP_STATE = "wifi_state"
+        private const val WIFI_AP_STATE_DISABLING = 10
+        private const val HOTSPOT_ENABLING_HINT_MS = 5_000L
 
         const val ACTION_START = "com.muzrc.netpulseai.ACTION_START"
         const val ACTION_STOP = "com.muzrc.netpulseai.ACTION_STOP"

@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-01 (Pengurangan Port & Auto-Try DNS - 3 DNS Utama)
+Kemaskini Terakhir: 2027-01-02 (Auto-Tangguh Hotspot / Hotspot Guard)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -24,7 +24,7 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Kurangkan Auto-Try DNS]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Auto-Tangguh Hotspot]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -50,19 +50,19 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 │           │               ├── data
 │           │               │   ├── AppDao.kt
 │           │               │   ├── AppDatabase.kt
-│           │               │   ├── DnsPresets.kt           [DIUBAH - Kurangkan Auto-Try DNS]
+│           │               │   ├── DnsPresets.kt
 │           │               │   ├── Entities.kt
 │           │               │   ├── ErrorLogManager.kt
 │           │               │   └── UserPreferences.kt
 │           │               ├── network
 │           │               │   ├── AppUpdateManager.kt
-│           │               │   ├── LightweightPinger.kt    [DIUBAH - Kurangkan Auto-Try DNS]
-│           │               │   ├── PrivateDnsManager.kt    [DIUBAH - Kurangkan Auto-Try DNS]
-│           │               │   └── SystemSettingsManager.kt
+│           │               │   ├── LightweightPinger.kt
+│           │               │   ├── PrivateDnsManager.kt
+│           │               │   └── SystemSettingsManager.kt [DIUBAH - Auto-Tangguh Hotspot]
 │           │               ├── service
 │           │               │   ├── BootReceiver.kt
 │           │               │   ├── InstallResultReceiver.kt
-│           │               │   ├── PulseForegroundService.kt [DIUBAH - Kurangkan Auto-Try DNS]
+│           │               │   ├── PulseForegroundService.kt [DIUBAH - Auto-Tangguh Hotspot]
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── shizuku
 │           │               │   ├── ShellUserService.kt
@@ -105,25 +105,24 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - PENGURANGAN PORT & AUTO-TRY DNS (NetPulse-AI_Kurangkan_AutoTry_DNS.zip)]
+[REKOD PERUBAHAN FAIL - AUTO-TANGGUH HOTSPOT (NetPulse-AI_HotspotGuard.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
-- DIUBAH (5 fail):
-  * app/src/main/java/com/muzrc/netpulseai/data/DnsPresets.kt:
-    - Kurangkan autoFailoverTargets daripada 5 kepada 3 DNS utama: 1.1.1.1 (Cloudflare), 8.8.8.8 (Google), dan 1.1.1.2 (Cloudflare Security).
-    - Kurangkan dotFailoverHosts daripada 5 kepada 3 hos DoT sepadan: one.one.one.one, dns.google, dan security.cloudflare-dns.com.
-    - Tambah pemalar MAX_AUTO_TRY_SERVERS = 3 & MAX_DOT_AUTO_TRY_HOSTS = 3 serta pemetaan resolveDotHostForIp() supaya 1.1.1.2 / 1.0.0.2 dipetakan terus ke security.cloudflare-dns.com.
-    - Hadkan senarai output resolveDotCandidates() kepada maksimum 3 hos sahaja.
-  * app/src/main/java/com/muzrc/netpulseai/network/LightweightPinger.kt:
-    - Buang auto-fallback TCP Port 53 daripada mod UDP_LIGHTWEIGHT supaya setiap IP hanya membuat 1 cubaan protokol sahaja (UDP 53 atau TCP 53 mengikut pilihan pengguna).
-    - Hadkan pingWithFailover() kepada maksimum 3 IP unik (mengurangkan cubaan terburuk daripada 10 cubaan / ~11s kepada 3 cubaan / ~3.6s).
-  * app/src/main/java/com/muzrc/netpulseai/network/PrivateDnsManager.kt:
-    - Hadkan probing Private DNS Port 853 (findFirstReachableHost & findFastestReachableHost) kepada maksimum 3 hos unik dan berhenti serta-merta sebaik hos pertama berjaya dicapai.
-    - Laraskan DEFAULT_DOT_TIMEOUT_MS daripada 1800ms kepada 1500ms supaya fallback Wi-Fi lebih pantas apabila Port 853 disekat.
+- DIUBAH (3 fail):
+  * app/src/main/java/com/muzrc/netpulseai/network/SystemSettingsManager.kt:
+    - Tambah fungsi isHotspotActive() (pengesanan ringan baca-sahaja tanpa arahan shell Shizuku):
+      1) Semak Settings.Global key wifi_ap_state (nilai 1 pada ColorOS/realme UI, atau 12/13 AOSP).
+      2) Semak refleksi selamat WifiManager (isWifiApEnabled / getWifiApState).
+      3) Fallback antara muka rangkaian aktif (softap*, swlan*, ap_br_*, ap*, dan wlan1+ dengan alamat IPv4 jika ROM tidak menyelenggara wifi_ap_state).
   * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt:
-    - Guna DnsPresets.resolveDotHostForIp() untuk menyokong pemetaan automatik 1.1.1.2 -> security.cloudflare-dns.com.
-    - Tukar failover Private DNS daripada findFastestReachableHost() kepada findFirstReachableHost() supaya berhenti serta-merta pada hos pertama yang responsif.
-    - Hadkan buildOrderedDotCandidates() kepada maksimum 3 hos (MAX_DOT_AUTO_TRY_HOSTS).
+    - Daftar pendengar siaran android.net.wifi.WIFI_AP_STATE_CHANGED pada screenAndDozeReceiver supaya enjin segera sedar apabila hotspot dihidupkan atau dimatikan.
+    - Tambah isHotspotCurrentlyActive() dengan petunjuk peralihan singkat 5 saat semasa hotspot sedang diaktifkan.
+    - Auto-tangguh 4 fungsi yang boleh mengganggu hotspot selagi hotspot aktif (dibina di atas kod semasa repositori tanpa menambah suis UI baharu):
+      1) Real Zombie Radio Recovery (langkau svc data / svc wifi disable).
+      2) Auto Battery Saver on Thermal/Eco (halang low_power=1 & pulihkan segera jika diaktifkan oleh app).
+      3) Pause 4G Standby on Wi-Fi & Sleep (kekalkan mobile_data_always_on ke nilai asal).
+      4) System Data Saver During AI Sleep (halang restrict-background=true & pulihkan segera jika diaktifkan oleh app).
+    - Kekalkan Pause Background Wi-Fi Scanning, GPS-Free Signal Telemetry, dan Silent Auto-Install App Updates berjalan seperti biasa.
   * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Terminal & Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
@@ -137,23 +136,24 @@ REKOD STATUS KERJA (PERATURAN #7)
 - Fasa 1-3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
 - Polish Susunan Tetapan & Baiki 6 Label Terpotong (NetPulse-AI_Polish_SettingsLayout_Strings.zip).
 - Naik Taraf Ikon Aplikasi AMOLED Dark Tonal Minimalism (NetPulse-AI_Icon_AMOLED_Upgrade.zip).
-- PENGURANGAN PORT & AUTO-TRY DNS (SIAP - NetPulse-AI_Kurangkan_AutoTry_DNS.zip):
-  * Kecilkan auto-failover kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2) + DoT sepadan (one.one.one.one, dns.google, security.cloudflare-dns.com).
-  * Buang auto-fallback TCP 53 dalam mod UDP (1 protokol = 1 cubaan per IP).
-  * Hadkan probing Port 853 kepada maksimum 3 hos dan berhenti awal pada hos pertama yang boleh dicapai.
+- AUTO-TANGGUH HOTSPOT / HOTSPOT GUARD (SIAP - NetPulse-AI_HotspotGuard.zip):
+  * Dibina terus di atas kod semasa repositori (nota: NetPulse-AI_Kurangkan_AutoTry_DNS.zip belum diekstrak ke repo).
+  * Pengesanan hotspot automatik tanpa suis baharu + tindak balas pantas melalui siaran WIFI_AP_STATE_CHANGED.
+  * Menangguh & memulihkan 4 kawalan yang boleh mengganggu tethering (Real Zombie Radio Recovery, Auto Battery Saver, Pause 4G Standby, System Data Saver) sepanjang hotspot aktif.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_Kurangkan_AutoTry_DNS.zip ke ~/NetPulse-AI, commit, pull --rebase, dan push ke main.
+- Ekstrak NetPulse-AI_HotspotGuard.zip ke ~/NetPulse-AI, commit, pull --rebase, dan push ke main.
 
 [DALAM PERANCANGAN]
-- Bina & pasang APK release baharu daripada GitHub Actions, kemudian uji kelajuan failover ping Port 53 (1.1.1.1 -> 8.8.8.8 -> 1.1.1.2) serta Private DNS Port 853 (one.one.one.one -> dns.google -> security.cloudflare-dns.com) pada rangkaian 4G dan Wi-Fi.
+- Bina & pasang APK release baharu daripada GitHub Actions, kemudian uji kestabilan hotspot semasa NetPulse-AI aktif (termasuk ketika skrin tidur dan ketika berlaku timeout ping).
+- (Pilihan) Gabungkan perubahan Pengurangan Port & Auto-Try DNS (3 DNS utama) di atas versi baharu jika masih diperlukan kemudian.
 
 ================================================================================
 ARAHAN PANTAS TERMINAL LINUX MINT (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o ~/Downloads/NetPulse-AI_Kurangkan_AutoTry_DNS.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kurangkan port & auto-try DNS kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o ~/Downloads/NetPulse-AI_HotspotGuard.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Tambah Auto-Tangguh Hotspot (Hotspot Guard) untuk lindungi tethering") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
 
 ================================================================================
 ARAHAN PANTAS TERMUX (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Kurangkan_AutoTry_DNS.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kurangkan port & auto-try DNS kepada 3 DNS utama (1.1.1.1, 8.8.8.8, 1.1.1.2)") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_HotspotGuard.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Tambah Auto-Tangguh Hotspot (Hotspot Guard) untuk lindungi tethering") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
