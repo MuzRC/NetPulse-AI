@@ -1,0 +1,176 @@
+name: Telegram Build Notify
+
+on:
+  workflow_run:
+    workflows:
+      - "Build NetPulse AI Release APK"
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  notify-telegram:
+    name: Hantar Status Build ke Telegram
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion != 'skipped'
+
+    steps:
+      - name: Hantar Notifikasi & Log Ralat ke Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
+          TARGET_WF_NAME: ${{ github.event.workflow_run.name }}
+          TARGET_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          TARGET_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_URL: ${{ github.event.workflow_run.html_url }}
+          TARGET_COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Amaran: TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID tiada, langkau."
+            exit 0
+          fi
+
+          if [ "$TARGET_CONCLUSION" != "success" ]; then
+            gh run view "$TARGET_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > raw_failed.log 2>&1 || true
+            if [ ! -s raw_failed.log ]; then
+              gh run view "$TARGET_RUN_ID" --repo "$GITHUB_REPOSITORY" --log > raw_failed.log 2>&1 || true
+            fi
+          fi
+
+          python3 - << 'EOF'
+          import html, json, os, re, subprocess, sys, urllib.request
+
+          token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+          chat_id = os.environ["TELEGRAM_CHAT_ID"].strip()
+          repo = os.environ.get("GITHUB_REPOSITORY", "")
+          repo_short = repo.split("/")[-1] if "/" in repo else repo
+          run_id = os.environ.get("TARGET_RUN_ID", "")
+          wf_name = os.environ.get("TARGET_WF_NAME", "Build")
+          status = os.environ.get("TARGET_CONCLUSION", "unknown").lower()
+          branch = os.environ.get("TARGET_BRANCH", "main")
+          short_sha = os.environ.get("TARGET_SHA", "")[:7]
+          run_url = os.environ.get("TARGET_URL", f"https://github.com/{repo}/actions/runs/{run_id}")
+          commit_raw = os.environ.get("TARGET_COMMIT_MSG", "").strip()
+          commit_line = commit_raw.splitlines()[0] if commit_raw else "(tiada mesej commit)"
+
+          try:
+              jp = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs"],
+                  capture_output=True, text=True, timeout=15
+              )
+              if jp.returncode == 0 and jp.stdout.strip():
+                  jobs = json.loads(jp.stdout).get("jobs", [])
+                  if jobs and all(j.get("conclusion") == "skipped" for j in jobs):
+                      print("Semua job dilangkau ([skip ci]), tiada notifikasi dihantar.")
+                      if os.path.exists("build_error.txt"):
+                          os.remove("build_error.txt")
+                      sys.exit(0)
+          except Exception as e:
+              print("Info semakan job:", e)
+
+          run_href = html.escape(run_url, quote=True)
+
+          if status == "success":
+              lines = [
+                  f"✅ <b>BUILD LULUS — {html.escape(repo_short)}</b>",
+                  "",
+                  f"<b>Workflow:</b> {html.escape(wf_name)}",
+                  f"<b>Branch:</b> <code>{html.escape(branch)}</code> (<code>{html.escape(short_sha)}</code>)",
+                  f"<b>Commit:</b> {html.escape(commit_line)}",
+              ]
+              try:
+                  rp = subprocess.run(
+                      ["gh", "api", f"repos/{repo}/releases/latest"],
+                      capture_output=True, text=True, timeout=15
+                  )
+                  if rp.returncode == 0 and rp.stdout.strip():
+                      rel = json.loads(rp.stdout)
+                      tag = rel.get("tag_name", "")
+                      rel_url = rel.get("html_url", "")
+                      apk_asset = next(
+                          (a for a in rel.get("assets", []) if a.get("name", "").endswith(".apk")),
+                          None
+                      )
+                      if tag:
+                          lines.append(f"<b>Release Terkini:</b> <code>{html.escape(tag)}</code>")
+                      links = []
+                      if apk_asset and apk_asset.get("browser_download_url"):
+                          size_mb = apk_asset.get("size", 0) / (1024 * 1024)
+                          if size_mb > 0:
+                              lines.append(f"<b>Saiz APK:</b> {size_mb:.2f} MB")
+                          apk_href = html.escape(apk_asset["browser_download_url"], quote=True)
+                          links.append(f'⬇️ <a href="{apk_href}">Muat Turun APK</a>')
+                      if rel_url:
+                          rel_href = html.escape(rel_url, quote=True)
+                          links.append(f'📦 <a href="{rel_href}">GitHub Release</a>')
+                      if links:
+                          lines.extend(["", "  |  ".join(links)])
+              except Exception:
+                  pass
+              lines.extend(["", f'🔍 <a href="{run_href}">Log GitHub Actions</a>'])
+          else:
+              header = (
+                  f"⚠️ <b>BUILD DIBATALKAN — {html.escape(repo_short)}</b>"
+                  if status == "cancelled"
+                  else f"❌ <b>BUILD GAGAL — {html.escape(repo_short)}</b>"
+              )
+              lines = [
+                  header,
+                  "",
+                  f"<b>Status:</b> <code>{html.escape(status.upper())}</code>",
+                  f"<b>Workflow:</b> {html.escape(wf_name)}",
+                  f"<b>Branch:</b> <code>{html.escape(branch)}</code> (<code>{html.escape(short_sha)}</code>)",
+                  f"<b>Commit:</b> {html.escape(commit_line)}",
+              ]
+
+              if os.path.exists("raw_failed.log"):
+                  with open("raw_failed.log", "r", encoding="utf-8", errors="replace") as f:
+                      raw = re.sub(r'\x1b\[[0-9;]*m', '', f.read())
+                  log_lines = raw.splitlines()
+                  tail_lines = log_lines[-200:]
+                  if tail_lines:
+                      with open("build_error.txt", "w", encoding="utf-8") as out:
+                          out.write("\n".join(tail_lines) + "\n")
+                      err_hits = [
+                          ln.strip() for ln in tail_lines
+                          if any(k in ln for k in ("e: ", "FAILURE:", "* What went wrong:", "Execution failed for task", "ERROR:", "Error:"))
+                      ]
+                      snippet = "\n".join(err_hits[-8:]) if err_hits else "\n".join(tail_lines[-12:]).strip()
+                      if len(snippet) > 800:
+                          snippet = snippet[-800:]
+                      if snippet:
+                          lines.extend(["", "<b>Ringkasan Ralat:</b>", f"<pre>{html.escape(snippet)}</pre>"])
+
+              lines.extend(["", f'🔍 <a href="{run_href}">Lihat Log Penuh di GitHub Actions</a>'])
+
+          msg_text = "\n".join(lines)
+          payload = json.dumps({
+              "chat_id": chat_id,
+              "text": msg_text,
+              "parse_mode": "HTML",
+              "disable_web_page_preview": True
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=payload,
+              headers={"Content-Type": "application/json"}
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              print("Telegram sendMessage OK:", resp.status)
+          EOF
+
+          if [ "$TARGET_CONCLUSION" != "success" ] && [ -s "build_error.txt" ]; then
+            curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+              -F "chat_id=${TELEGRAM_CHAT_ID}" \
+              -F "document=@build_error.txt" \
+              -F "caption=Log ralat ${GITHUB_REPOSITORY##*/} (${TARGET_SHA:0:7})" >/dev/null
+            echo "Telegram sendDocument (build_error.txt) OK."
+          fi
