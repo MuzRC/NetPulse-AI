@@ -1,6 +1,6 @@
 ================================================================================
 PANDUAN HANDOFF AI - PROJEK NETPULSE-AI (MuzRC/NetPulse-AI)
-Kemaskini Terakhir: 2027-01-02 (Auto-Tangguh Hotspot / Hotspot Guard)
+Kemaskini Terakhir: 2027-01-02 (Workflow Auto Build & Notifikasi Telegram)
 ================================================================================
 
 [PERATURAN TETAP PROJEK - ARAHAN INI DILARANG DIPADAM]
@@ -22,9 +22,9 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 .
 ├── .github
 │   └── workflows
-│       └── build-apk.yml
+│       └── build-apk.yml                                   [DIUBAH - Auto Build & Notifikasi Telegram]
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Auto-Tangguh Hotspot]
+├── PANDUAN_HANDOFF_AI.txt                                  [DIUBAH - Auto Build & Notifikasi Telegram]
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -105,25 +105,19 @@ STRUKTUR FAIL PROJEK (BERKUNCI - REKOD PERUBAHAN PERATURAN #9)
 
 33 directories, 50 files
 
-[REKOD PERUBAHAN FAIL - AUTO-TANGGUH HOTSPOT (NetPulse-AI_HotspotGuard.zip)]
+[REKOD PERUBAHAN FAIL - WORKFLOW AUTO BUILD & TELEGRAM (NetPulse-AI_Workflow_Telegram.zip)]
 - DITAMBAH: Tiada.
 - DIPADAM: Tiada.
-- DIUBAH (3 fail):
-  * app/src/main/java/com/muzrc/netpulseai/network/SystemSettingsManager.kt:
-    - Tambah fungsi isHotspotActive() (pengesanan ringan baca-sahaja tanpa arahan shell Shizuku):
-      1) Semak Settings.Global key wifi_ap_state (nilai 1 pada ColorOS/realme UI, atau 12/13 AOSP).
-      2) Semak refleksi selamat WifiManager (isWifiApEnabled / getWifiApState).
-      3) Fallback antara muka rangkaian aktif (softap*, swlan*, ap_br_*, ap*, dan wlan1+ dengan alamat IPv4 jika ROM tidak menyelenggara wifi_ap_state).
-  * app/src/main/java/com/muzrc/netpulseai/service/PulseForegroundService.kt:
-    - Daftar pendengar siaran android.net.wifi.WIFI_AP_STATE_CHANGED pada screenAndDozeReceiver supaya enjin segera sedar apabila hotspot dihidupkan atau dimatikan.
-    - Tambah isHotspotCurrentlyActive() dengan petunjuk peralihan singkat 5 saat semasa hotspot sedang diaktifkan.
-    - Auto-tangguh 4 fungsi yang boleh mengganggu hotspot selagi hotspot aktif (dibina di atas kod semasa repositori tanpa menambah suis UI baharu):
-      1) Real Zombie Radio Recovery (langkau svc data / svc wifi disable).
-      2) Auto Battery Saver on Thermal/Eco (halang low_power=1 & pulihkan segera jika diaktifkan oleh app).
-      3) Pause 4G Standby on Wi-Fi & Sleep (kekalkan mobile_data_always_on ke nilai asal).
-      4) System Data Saver During AI Sleep (halang restrict-background=true & pulihkan segera jika diaktifkan oleh app).
-    - Kekalkan Pause Background Wi-Fi Scanning, GPS-Free Signal Telemetry, dan Silent Auto-Install App Updates berjalan seperti biasa.
-  * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Terminal & Termux).
+- DIUBAH (2 fail):
+  * .github/workflows/build-apk.yml:
+    - Kekalkan auto-trigger penuh pada setiap push ke branch main (mengabaikan version.json, README.md, PANDUAN_HANDOFF_AI.txt, dan [skip ci]) serta workflow_dispatch.
+    - Langkah 6: Lengkapkan semakan awal untuk kesemua 4 secret keystore (KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD) sebelum compile bermula.
+    - Langkah 7: Rekod output ./gradlew assembleRelease ke build_gradle.log dengan set -o pipefail supaya ralat boleh diekstrak jika gagal.
+    - Langkah 8: Tambah trap EXIT untuk memastikan release.keystore dan aligned.apk sentiasa dipadam automatik walaupun proses gagal di tengah jalan.
+    - Langkah 12 (Baharu): Hantar notifikasi status build ke Telegram (if: always(), continue-on-error: true) menggunakan secret TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_ID:
+      * Jika LULUS: Hantar mesej HTML mengandungi versi APK, saiz APK, branch/commit, nota kemas kini ringkas, serta pautan terus Muat Turun APK, GitHub Release, dan Log Actions.
+      * Jika GAGAL / DIBATALKAN: Hantar mesej status, ringkasan baris ralat utama, pautan Log GitHub Actions, serta lampirkan fail build_error.txt (200 baris terakhir log Gradle) jika wujud.
+  * PANDUAN_HANDOFF_AI.txt (rekod status kerja, perubahan fail, dan arahan Terminal Linux Mint & Termux).
 
 [NOTA SEMAKAN KEMASKINI MANUAL (PERATURAN #8)]
 - DISAHKAN UTUH (TIADA PERUBAHAN PADA KOD KEMASKINI): Butang kemas kini manual dalam aplikasi pada SettingsScreen.kt Seksyen 4A kekal lengkap dengan semua keadaan UpdateDownloadState & UpdateCheckUiState: muat turun latar belakang semasa skrin padam (UpdateDownloadService + PARTIAL_WAKE_LOCK), pengesahan saiz & SHA-256, auto-pasang senyap via Shizuku, serta fallback selamat PackageInstaller.Session + ACTION_PAUSE_FOR_UPDATE + reopenInstallerFromStuckState untuk mengelakkan install freeze.
@@ -136,24 +130,25 @@ REKOD STATUS KERJA (PERATURAN #7)
 - Fasa 1-3 Rombakan AMOLED Dark Tonal Minimalism + Baiki Bug Kiraan Mobile Data + Hotfix AAPT2 (berjaya bina v1.0.42).
 - Polish Susunan Tetapan & Baiki 6 Label Terpotong (NetPulse-AI_Polish_SettingsLayout_Strings.zip).
 - Naik Taraf Ikon Aplikasi AMOLED Dark Tonal Minimalism (NetPulse-AI_Icon_AMOLED_Upgrade.zip).
-- AUTO-TANGGUH HOTSPOT / HOTSPOT GUARD (SIAP - NetPulse-AI_HotspotGuard.zip):
-  * Dibina terus di atas kod semasa repositori (nota: NetPulse-AI_Kurangkan_AutoTry_DNS.zip belum diekstrak ke repo).
-  * Pengesanan hotspot automatik tanpa suis baharu + tindak balas pantas melalui siaran WIFI_AP_STATE_CHANGED.
-  * Menangguh & memulihkan 4 kawalan yang boleh mengganggu tethering (Real Zombie Radio Recovery, Auto Battery Saver, Pause 4G Standby, System Data Saver) sepanjang hotspot aktif.
+- Auto-Tangguh Hotspot / Hotspot Guard (NetPulse-AI_HotspotGuard.zip): pengesanan hotspot automatik & tangguh 4 kawalan mengganggu tethering.
+- WORKFLOW AUTO BUILD & NOTIFIKASI TELEGRAM (SIAP - NetPulse-AI_Workflow_Telegram.zip):
+  * Tambah notifikasi Telegram Lulus/Gagal/Dibatalkan menggunakan TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID.
+  * Tambah tangkapan log build_error.txt automatik untuk lampiran Telegram bila compile gagal.
+  * Kemaskan semakan 4 secret keystore awal & pembersihan trap EXIT untuk release.keystore.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak NetPulse-AI_HotspotGuard.zip ke ~/NetPulse-AI, commit, pull --rebase, dan push ke main.
+- Ekstrak NetPulse-AI_Workflow_Telegram.zip ke ~/NetPulse-AI, commit, pull --rebase, dan push ke main untuk menguji auto-build dan notifikasi bot Telegram.
 
 [DALAM PERANCANGAN]
-- Bina & pasang APK release baharu daripada GitHub Actions, kemudian uji kestabilan hotspot semasa NetPulse-AI aktif (termasuk ketika skrin tidur dan ketika berlaku timeout ping).
+- Sahkan mesej bot Telegram diterima apabila build APK selesai, kemudian pasang APK baharu dan uji kestabilan Hotspot Guard pada realme RMX3491.
 - (Pilihan) Gabungkan perubahan Pengurangan Port & Auto-Try DNS (3 DNS utama) di atas versi baharu jika masih diperlukan kemudian.
 
 ================================================================================
 ARAHAN PANTAS TERMINAL LINUX MINT (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o ~/Downloads/NetPulse-AI_HotspotGuard.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Tambah Auto-Tangguh Hotspot (Hotspot Guard) untuk lindungi tethering") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o ~/Downloads/NetPulse-AI_Workflow_Telegram.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kemaskini workflow auto-build dengan notifikasi Telegram & log ralat") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
 
 ================================================================================
 ARAHAN PANTAS TERMUX (UNZIP + PULL, REBASE & PUSH TANPA ERROR)
 ================================================================================
-cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_HotspotGuard.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Tambah Auto-Tangguh Hotspot (Hotspot Guard) untuk lindungi tethering") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
+cd ~/NetPulse-AI && unzip -o /sdcard/Download/NetPulse-AI_Workflow_Telegram.zip -d . && git status && git add -A && (git diff --cached --quiet || git commit -m "Kemaskini workflow auto-build dengan notifikasi Telegram & log ralat") && BR=$(git branch --show-current) && git pull --rebase --autostash origin "$BR" && git push origin "$BR"
