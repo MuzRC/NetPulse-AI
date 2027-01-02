@@ -1,12 +1,12 @@
 {
-  "versionCode": 55,
-  "versionName": "1.0.55",
-  "latestVersion": "1.0.55",
-  "fileName": "NetPulse-AI-v1.0.55-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.55/NetPulse-AI-v1.0.55-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.55/NetPulse-AI-v1.0.55-signed.apk",
+  "versionCode": 58,
+  "versionName": "1.0.58",
+  "latestVersion": "1.0.58",
+  "fileName": "NetPulse-AI-v1.0.58-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.58/NetPulse-AI-v1.0.58-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.58/NetPulse-AI-v1.0.58-signed.apk",
   "size": 1732562,
-  "sha256": "f121c1f804ac1ca14cd20fe0b543a173eab817ca0edd95c4ba326fa58a9dfa19",
-  "releaseNotes": "- Tambah penunjuk status Hotspot Guard pada notifikasi dan papan pemuka\n- chore: kemaskini version.json ke v1.0.53 (build 53) [skip ci]",
+  "sha256": "88a40de9659a01a50dcc768b8b3115952c51a0bc2f6d9c9717f489a54ecd457c",
+  "releaseNotes": "- ci: tambah notifikasi Telegram format baharu [skip ci]\n- ci: buang langkah Telegram lama (pindah ke telegram-notify.yml) [skip ci]\n- chore: kemaskini version.json ke v1.0.55 (build 55) [skip ci]",
   "updatedAt": "2027-01-02"
 }
