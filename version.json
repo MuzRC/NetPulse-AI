@@ -1,12 +1,12 @@
 {
-  "versionCode": 49,
-  "versionName": "1.0.49",
-  "latestVersion": "1.0.49",
-  "fileName": "NetPulse-AI-v1.0.49-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.49/NetPulse-AI-v1.0.49-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.49/NetPulse-AI-v1.0.49-signed.apk",
+  "versionCode": 51,
+  "versionName": "1.0.51",
+  "latestVersion": "1.0.51",
+  "fileName": "NetPulse-AI-v1.0.51-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.51/NetPulse-AI-v1.0.51-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.51/NetPulse-AI-v1.0.51-signed.apk",
   "size": 1712082,
-  "sha256": "9202343a395fe87f6333becf7a4b074308c5b0299d4130e923e7adab4bc2e153",
-  "releaseNotes": "- chore: kemaskini version.json ke v1.0.48 (build 48) [skip ci]",
+  "sha256": "3b1aa6e19aab3d715cfcc3c86119bb4351441bc97d5a329da493dbb44182bbaf",
+  "releaseNotes": "- Tambah Auto-Tangguh Hotspot (Hotspot Guard) untuk lindungi tethering\n- chore: kemaskini version.json ke v1.0.49 (build 49) [skip ci]",
   "updatedAt": "2027-01-02"
 }
