@@ -1,12 +1,12 @@
 {
-  "versionCode": 53,
-  "versionName": "1.0.53",
-  "latestVersion": "1.0.53",
-  "fileName": "NetPulse-AI-v1.0.53-signed.apk",
-  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.53/NetPulse-AI-v1.0.53-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.53/NetPulse-AI-v1.0.53-signed.apk",
-  "size": 1712082,
-  "sha256": "a5163456fa51ad2583794c0e3112dd098f2e3ce12c09d9f9599e9c1b4c0087f2",
-  "releaseNotes": "- Kemaskini workflow auto-build dengan notifikasi Telegram & log ralat\n- chore: kemaskini version.json ke v1.0.51 (build 51) [skip ci]",
+  "versionCode": 55,
+  "versionName": "1.0.55",
+  "latestVersion": "1.0.55",
+  "fileName": "NetPulse-AI-v1.0.55-signed.apk",
+  "apkUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.55/NetPulse-AI-v1.0.55-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/NetPulse-AI/releases/download/v1.0.55/NetPulse-AI-v1.0.55-signed.apk",
+  "size": 1732562,
+  "sha256": "f121c1f804ac1ca14cd20fe0b543a173eab817ca0edd95c4ba326fa58a9dfa19",
+  "releaseNotes": "- Tambah penunjuk status Hotspot Guard pada notifikasi dan papan pemuka\n- chore: kemaskini version.json ke v1.0.53 (build 53) [skip ci]",
   "updatedAt": "2027-01-02"
 }
